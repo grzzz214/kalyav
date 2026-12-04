@@ -1,0 +1,6 @@
+# Dossiers natifs générés (Continuous Native Generation)
+/ios
+/android
+.env
+# Créé par `deno check` (vérification des fonctions serveur)
+deno.lock

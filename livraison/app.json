@@ -1,0 +1,64 @@
+{
+  "expo": {
+    "name": "Kalyav Livraison",
+    "slug": "kalyav-livraison",
+    "scheme": "kalyav-livraison",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#121417",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.kalyav.livraison",
+      "infoPlist": {
+        "UIBackgroundModes": ["location", "audio"]
+      }
+    },
+    "android": {
+      "package": "app.kalyav.livraison",
+      "adaptiveIcon": {
+        "backgroundColor": "#121417",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Votre position sert à suivre la tournée, détecter l’arrivée aux arrêts et prévenir les clients. Elle n’est envoyée qu’entre le début et la fin de votre journée, jamais en pause.",
+          "locationAlwaysAndWhenInUsePermission": "Pendant la tournée, l’app reste active derrière Waze ou votre GPS pour détecter l’arrivée et prévenir le client. Rien n’est envoyé en pause ni hors journée.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "La caméra sert à photographier la preuve de livraison ou de passage.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2F80ED"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
