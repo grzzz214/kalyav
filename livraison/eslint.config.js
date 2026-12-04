@@ -6,6 +6,6 @@ module.exports = defineConfig([
   expoConfig,
   {
     // Les fonctions serveur tournent sous Deno (imports jsr:/npm:) : vérifiées à part.
-    ignores: ['dist/*', 'supabase/functions/*/index.ts', 'supabase/functions/**/*.deno.ts'],
+    ignores: ['dist/*', 'supabase/functions/*/index.ts', 'supabase/functions/**/*.deno.ts', 'suivi-web/*'],
   },
 ]);

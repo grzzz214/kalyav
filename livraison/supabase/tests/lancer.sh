@@ -9,3 +9,5 @@ trap 'dropdb --if-exists "$BASE"' EXIT
 psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/shim_supabase.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f "$f"; done
 psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/rls.sql
+psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/phase2.sql
+psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/manager.sql

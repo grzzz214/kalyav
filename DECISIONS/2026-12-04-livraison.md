@@ -1,6 +1,7 @@
 # Décisions — App Livraison (4 décembre 2026)
 
-Contexte : specs livreur et manager v0.1 (`livraison/docs/`). Construction du MVP P0 côté livreur.
+Contexte : specs livreur et manager v0.1 (`livraison/docs/`).
+Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur aux questions ouvertes, puis MVP P0 côté manager.
 
 ## Décidé par le fondateur
 
@@ -8,6 +9,10 @@ Contexte : specs livreur et manager v0.1 (`livraison/docs/`). Construction du MV
 |---|---|---|
 | F1 | Le code vit dans le dépôt `kalyav` | Projet séparé `livraison/` (dépendances, tests, identifiant propres). L'app coach à la racine est isolée : `tsconfig`, lint et vitest de la racine excluent `livraison/`. |
 | F2 | Les livreurs sont **salariés** | Cadre CNIL « salariés » appliqué. `livreurs.statut_emploi` prévoit `independant` pour un futur mode prestataire, sans l'implémenter. |
+| F3 | Le livreur **peut changer l'ordre** des arrêts. **Remplace D6.** | GO possible sur n'importe quel arrêt. L'arrêt en cours repasse « à faire » (événement `arret_mis_en_attente`) et le serveur garantit un seul arrêt actif par tournée : l'appel « 5 min » vise toujours le bon client. |
+| F4 | Fournisseur télécom **au choix de chaque société cliente** | Réglage par société (table `telephonie_societes`, écran Réglages du manager). Connecteurs : « aucun envoi » (traces seulement, par défaut) et Twilio. La vérification ARCEP / MAN revient à chaque société avant son premier envoi ; l'écran l'en avertit. |
+| F5 | Seuil « fourgon haut » : **3,0 m** | D9 devient une décision. Au-delà de 3,0 m, le véhicule est traité comme un poids lourd : jamais Waze ni Google Maps. |
+| F6 | Priorisation du côté manager | Reçue et recopiée dans `livraison/docs/SPEC_MANAGER_v0.1.md`. Les 9 fonctions P0 sont codées (voir `livraison/README.md`). |
 
 ## Décidé à l'implémentation (PROPOSITIONS, réversibles)
 
@@ -18,19 +23,33 @@ Contexte : specs livreur et manager v0.1 (`livraison/docs/`). Construction du MV
 | D3 | Plan **schématique** SVG au lieu d'une carte à tuiles | Hors ligne, sans clé ni fournisseur ; la carte viendra avec le SDK V2 (la spec manager lie la bibliothèque de cartes au fournisseur V2) | react-native-maps / expo-maps |
 | D4 | Retour serveur → téléphone par interrogation toutes les 8 s | Simple, robuste hors ligne, pas de dépendance WebSocket | Supabase Realtime |
 | D5 | File d'envoi dans AsyncStorage, une clé par événement | Fonctionne aussi sur web ; positions compactées au-delà de 500 en attente | SQLite (si le volume l'exige) |
-| D6 | **Ordre de tournée fixe** : GO seulement sur l'arrêt courant | La spec laisse la question ouverte ; changer d'arrêt en route laisserait le serveur appeler le mauvais client | Réordonnancement libre |
+| D6 | ~~Ordre de tournée fixe : GO seulement sur l'arrêt courant~~ **Remplacée par F3 le 4 déc.** | Le risque qui la justifiait (appeler le mauvais client) est traité autrement : mise en attente explicite et un seul arrêt actif, garanti par la base | — |
 | D7 | Nouvel événement **`arret_reporte`** | Nécessaire à l'indicateur « absences évitées » et à la file « À replanifier » ; absent de la liste v0.1 | Réutiliser `livraison_echec` |
 | D8 | Code à 4 chiffres = **déverrouillage local** ; la session serveur vient d'un code d'activation à usage unique | Un code à 4 chiffres seul est trop faible pour une connexion distante | Connexion serveur par code à 4 chiffres |
-| D9 | Poids lourd = PTAC > 3,5 t **ou hauteur > 3,0 m** (réglable) ; jamais Waze ni Google Maps | Spec : fourgons hauts traités comme poids lourds. Seuil de hauteur **À VALIDER** par l'exploitation | — |
+| D9 | Poids lourd = PTAC > 3,5 t **ou hauteur > 3,0 m** (réglable) ; jamais Waze ni Google Maps | Spec : fourgons hauts traités comme poids lourds. Seuil de 3,0 m **validé par le fondateur (F5)** | — |
 | D10 | Page de suivi sans carte (heure d'arrivée + distance) | Moins de données exposées, aucun tiers chargé | Carte OpenStreetMap |
 | D11 | Hors plage d'appel ou « SMS seulement » : SMS à 5 min au lieu de l'appel | La spec interdit l'appel dans ces cas sans dire quoi faire | Rien envoyer |
 | D12 | Le manager ne lit **jamais** la trace brute directement : seulement la dernière position (Live) ; l'historique passe par `trajet_livreur()`, journalisée | Principe « suivre la prestation, pas la personne » + journal d'accès CNIL | Lecture libre du journal |
 | D13 | Signature / code / scan exigés (P1) : photo en attendant, marquée « preuve incomplète » | Pas de livraison bloquée par une fonction V2 | Bloquer la livraison |
 
-## Questions ouvertes (à trancher par le fondateur)
+### Phase 2 — côté manager et liens entre les deux apps
 
-1. Le livreur peut-il changer l'ordre des arrêts ? (D6 provisoire)
-2. Fournisseur télécom (SMS, appel avec clavier, numéros masqués) : à choisir après vérification ARCEP / MAN.
-3. Domaine personnalisé pour la page de suivi client (sinon hébergement séparé).
-4. Tableau de priorisation de la spec manager : le texte reçu s'arrête avant.
-5. Seuil « fourgon de grande hauteur » (D9) et délai d'effacement des téléphones clients.
+| # | Choix | Raison | Alternative écartée |
+|---|---|---|---|
+| D14 | Console manager **web**, dans le même projet Expo, sous `/manager` | Réutilise le contrat d'événements, le cœur métier (heures d'arrivée, statuts) et le thème ; un seul projet à maintenir | Application web séparée (Next.js) |
+| D15 | Mises à jour en direct : événement serveur `tournee_modifiee`, le téléphone recharge puis fusionne | Le serveur fait foi sur le contenu des arrêts, le téléphone sur les gestes du livreur ; un arrêt retiré mais déjà traité est gardé et signalé | Remplacer la tournée du téléphone |
+| D16 | Géocodage : Géoplateforme de l'IGN ; adresse « à vérifier » si score < 0,7 ou si le résultat n'est pas un numéro de rue | api-adresse.data.gouv.fr a fermé fin janvier 2026 (service repris par la Géoplateforme) ; gratuit, sans clé | Google, HERE (payants, contrat) |
+| D17 | Ordre automatique : secteurs angulaires, plus proche voisin, puis 2-opt avec pénalité de retard | Suffisant pour un MVP, testé, sans dépendance | Solveur VROOM ou OR-Tools (V2, si la mesure le justifie) |
+| D18 | Live rafraîchi toutes les 10 s, plan schématique | Mêmes raisons que D3 et D4 | WebSocket, Supabase Realtime |
+| D19 | Replanifier = copie « à faire » dans une tournée cible ; l'original reste un échec | Indicateurs honnêtes : le premier passage ne compte pas les replanifiés | Remettre l'arrêt d'origine à faire |
+| D20 | Identifiants télécom en écriture seule : table sans règle d'accès, lue par le seul serveur, jamais réaffichée | Une faille côté API ne les expose pas | Les ranger dans `societes.reglages` |
+| D21 | Page de suivi **statique** (`livraison/suivi-web/`), hébergeable partout, qui lit l'API JSON de la fonction `suivi` | Le domaine n'est pas tranché ; Supabase ne sert pas de HTML sans domaine personnalisé | Attendre le domaine |
+| D22 | Effacement du numéro d'un client : réglable par société, 30 jours après le passage par défaut, de 1 à 90 ; prolongé par une replanification | Question non tranchée ; même logique que F4 : la société décide, dans un cadre fixé par la base | Valeur fixe |
+
+## Questions ouvertes
+
+Tranchées le 4 décembre : ordre des arrêts (F3), fournisseur télécom (F4), priorisation (F6), seuil de hauteur (F5).
+
+1. **Domaine personnalisé** pour la page de suivi : pas de réponse. Sans domaine, la page statique (D21) suffit ; il faut seulement un hébergement HTTPS.
+2. **Délai d'effacement des numéros clients** : réglable (D22) ; les 30 jours par défaut sont à confirmer avec un juriste.
+3. **Lignes « P0 si… »** de la priorisation : les premières sociétés clientes ont-elles déjà un logiciel (import par API) ? Travaillent-elles avec des indépendants (mode prestataire) ?

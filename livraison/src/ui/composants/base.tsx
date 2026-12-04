@@ -141,7 +141,8 @@ export function GrosBouton({
         ]}
       >
         {Icone ? <Icone color={c.texte} size={taille === 'geant' ? 34 : 26} strokeWidth={2.6} /> : null}
-        <View>
+        {/* flexShrink : un libellé long (ou une grande taille de texte système) passe à la ligne au lieu de déborder. */}
+        <View style={{ flexShrink: 1 }}>
           <Texte v={taille === 'geant' ? 'titre' : 'sousTitre'} couleur={c.texte}>
             {libelle}
           </Texte>

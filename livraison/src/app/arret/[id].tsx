@@ -37,18 +37,20 @@ export default function FicheArret() {
           <GrosBouton libelle="Arrivé" icone={MapPin} variante="neutre" taille="conduite" style={{ flex: 1 }} onPress={() => void arrivee(a.id, 'manuel')} accessibilite="Je suis arrivé (détection manuelle)" />
         </Ligne>
       );
-    } else if (courant) {
+    } else {
+      // DÉCIDÉ (4 déc. 2026) : le livreur choisit l'ordre ; l'arrêt actif éventuel passe en attente.
+      const actif = tournee.arrets.find((x) => x.id !== a.id && (x.statut === 'en_route' || x.statut === 'sur_place'));
       actions = (
         <View style={{ gap: espace.s }}>
-          <GrosBouton libelle="GO" icone={Navigation} taille="geant" onPress={() => void go(a.id)} sousLibelle="Lance le GPS et prévient le client" />
+          <GrosBouton
+            libelle={courant ? 'GO' : 'GO maintenant'}
+            icone={Navigation}
+            taille="geant"
+            onPress={() => void go(a.id)}
+            sousLibelle={actif ? `L’arrêt ${actif.ordre} en cours passera en attente` : 'Lance le GPS et prévient le client'}
+          />
           <GrosBouton libelle="Déjà arrivé" icone={MapPin} variante="contour" onPress={() => void arrivee(a.id, 'manuel')} />
         </View>
-      );
-    } else {
-      actions = (
-        <Texte v="petit" couleur={t.texteDiscret} centre>
-          Ordre fixé par la tournée : cet arrêt viendra après l’arrêt en cours.
-        </Texte>
       );
     }
   }

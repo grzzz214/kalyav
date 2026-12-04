@@ -131,10 +131,22 @@ function modifier(arrets: Arret[], id: string, action: ActionArret, f: (a: Arret
   return arrets.map((a) => (a.id === id ? f(a) : a));
 }
 
-/** GO : un seul arrêt en route à la fois ; un éventuel autre arrêt en route revient « à faire ». */
+/** Arrêts qu'un GO sur `id` mettrait en attente (DÉCIDÉ : le livreur choisit librement l'ordre). */
+export function arretsMisEnAttentePar(arrets: Arret[], id: string): Arret[] {
+  return arrets.filter((a) => a.id !== id && (a.statut === 'en_route' || a.statut === 'sur_place'));
+}
+
+/**
+ * GO : un seul arrêt actif à la fois. Un autre arrêt en route ou sur place
+ * revient « à faire » (le contrôleur émet `arret_mis_en_attente` pour lui).
+ */
 export function demarrer(arrets: Arret[], id: string, etaIso: string, maintenantIso: string): Arret[] {
   const apres = modifier(arrets, id, 'go', (a) => ({ ...a, statut: 'en_route', departA: maintenantIso, heureArriveeEstimee: etaIso }));
-  return apres.map((a) => (a.id !== id && a.statut === 'en_route' ? { ...a, statut: 'a_faire', departA: null, heureArriveeEstimee: null } : a));
+  return apres.map((a) =>
+    a.id !== id && (a.statut === 'en_route' || a.statut === 'sur_place')
+      ? { ...a, statut: 'a_faire', departA: null, arriveeA: null, heureArriveeEstimee: null }
+      : a,
+  );
 }
 
 export function arriver(arrets: Arret[], id: string, maintenantIso: string): Arret[] {

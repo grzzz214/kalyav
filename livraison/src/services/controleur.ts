@@ -12,6 +12,7 @@ import * as Crypto from 'expo-crypto';
 import type { ActionSuivante, DonneesParType, MotifEchec, TypeEvenement } from '../../supabase/functions/_shared/contract';
 import { avancer, estArrive, etatConduiteInitial, precisionAcceptable, tic, type EchantillonGps } from '../core/conduite';
 import { creerEvenement, type ContexteEmission } from '../core/evenements';
+import { fusionnerTournee, resumeFusion } from '../core/fusion';
 import { cumulerDistance, statsJourneeVides } from '../core/recap';
 import { heureCourte, isoLocal } from '../core/temps';
 import {
@@ -19,6 +20,7 @@ import {
   appliquerConsigneClient,
   appliquerReponseClient,
   arretCourant,
+  arretsMisEnAttentePar,
   arretSuivant,
   arriver,
   demarrer,
@@ -348,17 +350,22 @@ async function goSansVerrou(arretId: string) {
     router.push(`/livraison/${a.id}`);
     return;
   }
-  // Ordre fixé par le manager (HYPOTHÈSE, question ouverte de la spec) : GO seulement sur l'arrêt courant.
-  if (arretCourant(t.arrets)?.id !== a.id || !peut(a, 'go')) return;
+  // DÉCIDÉ (4 déc. 2026) : le livreur choisit librement l'ordre. L'arrêt actif éventuel
+  // passe « en attente » : le serveur arrête de prévenir ce client-là.
+  if (!peut(a, 'go')) return;
+  const enAttente = arretsMisEnAttentePar(t.arrets, a.id);
   const depuis = positionActuelle() ?? a.position;
   const eta = etaArretMs(depuis, a, Date.now());
   const etaIso = isoLocal(new Date(eta));
   const arrets = demarrer(t.arrets, a.id, etaIso, isoLocal(new Date()));
+  for (const x of enAttente) await emettre('arret_mis_en_attente', x.id, { raison: 'changement_ordre' });
   await emettre('arret_depart', a.id, { heure_arrivee_estimee: etaIso });
+  if (enAttente.length) arreterSimulation();
   set({ tournee: { ...t, arrets }, invite: null });
   retour.succes();
   const acces = resumeAcces(a);
-  annoncer(`Arrêt ${a.ordre}, ${a.adresse}. Arrivée estimée ${heureCourte(eta)}.${acces ? ` ${acces}.` : ''}`, { prioritaire: true });
+  const attente = enAttente.length ? `Arrêt ${enAttente.map((x) => x.ordre).join(' et ')} mis en attente. ` : '';
+  annoncer(`${attente}Arrêt ${a.ordre}, ${a.adresse}. Arrivée estimée ${heureCourte(eta)}.${acces ? ` ${acces}.` : ''}`, { prioritaire: true });
   await ouvrirNavigation(a);
 }
 
@@ -497,6 +504,10 @@ export function traiterFix(e: EchantillonGps) {
 export function recevoir(m: MessageServeur) {
   const ev = m.evenement;
   const t = get().tournee;
+  if (ev.type === 'tournee_modifiee') {
+    if (t && ev.tournee_id === t.id) void rechargerTournee().catch(() => undefined);
+    return;
+  }
   if (!t || !ev.arret_id || (ev.tournee_id && ev.tournee_id !== t.id)) return;
   const a = t.arrets.find((x) => x.id === ev.arret_id);
   if (!a) return;
@@ -535,9 +546,35 @@ export function recevoir(m: MessageServeur) {
   }
 }
 
+/** Le manager a modifié la tournée publiée : rechargement, fusion avec la progression locale, annonce. */
+async function rechargerTournee() {
+  const s = get();
+  if (!s.livreur || !s.tournee) return;
+  const r = await obtenirTransport().chargerJournee(s.livreur.id, s.tournee.date);
+  const locale = get().tournee;
+  if (!r || !locale) return;
+  const f = fusionnerTournee(locale, r.tournee);
+  set({ tournee: f.tournee });
+  if (f.retires.some((x) => x.statut === 'en_route' || x.statut === 'sur_place')) arreterSimulation();
+  const resume = resumeFusion(f);
+  if (resume) {
+    retour.alerte();
+    annoncer(resume, { prioritaire: true });
+    afficherAvis(resume, 'info');
+  }
+  if (f.conflits.length) {
+    afficherAvis(`Arrêt ${f.conflits.map((x) => x.ordre).join(', ')} retiré par le manager alors qu’il était déjà traité : signalé au manager.`, 'attention');
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Démo
 // ---------------------------------------------------------------------------
+
+/** Démo : le manager ajoute un arrêt urgent et retire le dernier arrêt non traité. */
+export function simulerModificationManager() {
+  transportDemo?.simulerModificationManager();
+}
 
 export function basculerCoupureReseau() {
   const coupe = !get().coupureSimulee;

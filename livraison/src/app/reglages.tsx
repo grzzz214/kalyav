@@ -2,9 +2,9 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronLeft, Moon, RotateCcw, Sun, SunMoon, Volume2, VolumeX, Wifi, WifiOff } from '../ui/icones';
+import { ChevronLeft, ListRestart, Moon, RotateCcw, Sun, SunMoon, Volume2, VolumeX, Wifi, WifiOff } from '../ui/icones';
 import { useStore } from '../data/store';
-import { basculerCoupureReseau, reinitialiserDemo } from '../services/controleur';
+import { basculerCoupureReseau, reinitialiserDemo, simulerModificationManager } from '../services/controleur';
 import { BoutonRond, Carte, Ecran, GrosBouton, Ligne, Texte } from '../ui/composants/base';
 import { espace, rayon } from '../ui/theme';
 import { useTheme } from '../ui/useTheme';
@@ -74,6 +74,13 @@ export default function Reglages() {
             variante={coupure ? 'attention' : 'neutre'}
             onPress={basculerCoupureReseau}
             sousLibelle={coupure ? 'Les gestes s’accumulent sur le téléphone' : 'Simule un sous-sol sans réseau'}
+          />
+          <GrosBouton
+            libelle="Modification du manager"
+            icone={ListRestart}
+            variante="neutre"
+            onPress={simulerModificationManager}
+            sousLibelle="Ajoute un arrêt urgent, en retire un : mise à jour en direct"
           />
           <Carte>
             <Texte v="libelle" couleur={t.texteDiscret}>

@@ -1,12 +1,18 @@
 /**
  * Fournisseur télécom : SMS, appel automatique avec réponse au clavier, numéros masqués.
  *
- * Aucun fournisseur n'est choisi (spec : disponibilité en France et prix À VÉRIFIER).
- * Critères bloquants à vérifier avant de choisir (HYPOTHÈSES à confirmer) :
+ * DÉCIDÉ (4 déc. 2026) : chaque société cliente choisit son fournisseur (table
+ * telephonie_societes, réglée par son admin). Connecteurs : « journal » (n'envoie
+ * RIEN, trace seulement : défaut) et « twilio » (twilio.ts). Ajouter un fournisseur =
+ * implémenter cette interface et l'ajouter à FOURNISSEURS.
+ *
+ * À vérifier par la société pour SON numéro (HYPOTHÈSES, non confirmées ici) :
  *  - les appels passés par un automate doivent sortir de tranches de numéros dédiées (ARCEP) ;
  *  - le mécanisme d'authentification des numéros (MAN) bloque les numéros d'appelant non authentifiés.
- * Tant qu'aucun fournisseur n'est branché, `FournisseurJournal` n'envoie RIEN : il trace.
  */
+
+export const FOURNISSEURS = ['journal', 'twilio'] as const;
+export type NomFournisseur = (typeof FOURNISSEURS)[number];
 
 export interface ResultatEnvoi {
   idFournisseur: string;

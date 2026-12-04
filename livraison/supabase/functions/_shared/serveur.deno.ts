@@ -4,6 +4,7 @@
  */
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { FournisseurJournal, type FournisseurTelephonie } from './telephonie.ts';
+import { configTwilioValide, FournisseurTwilio } from './twilio.ts';
 
 export function env(nom: string): string {
   const v = Deno.env.get(nom);
@@ -22,13 +23,26 @@ export function clientAnonyme(): SupabaseClient {
   return createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), options);
 }
 
-let fournisseur: FournisseurTelephonie | null = null;
+const journal = new FournisseurJournal();
 
-/** Aucun fournisseur réel n'est branché : « journal » trace sans rien envoyer. */
-export function fournisseurTelephonie(): FournisseurTelephonie {
-  const nom = Deno.env.get('TELEPHONIE_FOURNISSEUR') ?? 'journal';
-  if (nom !== 'journal') throw new Error(`Fournisseur télécom « ${nom} » non branché (voir _shared/telephonie.ts)`);
-  return (fournisseur ??= new FournisseurJournal());
+/**
+ * Fournisseur choisi par la société cliente (table telephonie_societes, réglée par son admin).
+ * Sans configuration valide : « journal », qui n'envoie rien.
+ */
+export async function fournisseurPour(db: SupabaseClient, societeId: string): Promise<FournisseurTelephonie> {
+  const { data } = await db
+    .from('telephonie_societes')
+    .select('fournisseur, numero_sms, numero_appel, identifiants')
+    .eq('societe_id', societeId)
+    .maybeSingle();
+  if (!data || data.fournisseur === 'journal') return journal;
+  if (data.fournisseur === 'twilio') {
+    const id = (data.identifiants ?? {}) as { account_sid?: string; auth_token?: string };
+    const config = { accountSid: id.account_sid, authToken: id.auth_token, numeroSms: data.numero_sms ?? undefined, numeroAppel: data.numero_appel ?? undefined };
+    if (configTwilioValide(config)) return new FournisseurTwilio(config);
+    throw new Error('Configuration Twilio incomplète pour cette société');
+  }
+  throw new Error(`Fournisseur télécom inconnu : ${data.fournisseur}`);
 }
 
 export function json(corps: unknown, statut = 200, entetes: Record<string, string> = {}): Response {

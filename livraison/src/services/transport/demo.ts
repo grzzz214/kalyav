@@ -18,12 +18,20 @@ import {
 import type { DonneesParType, Evenement, ReponseClient, TypeEvenement } from '../../../supabase/functions/_shared/contract';
 import { dureeTrajetEstimeeS, type Coord } from '../../../supabase/functions/_shared/geo';
 import { formaterHeure, minutesLocales, scriptAppel, texteSms } from '../../../supabase/functions/_shared/sms';
+import { lienSuivi } from '../../../supabase/functions/_shared/suivi';
+import type { Arret, Tournee } from '../../core/types';
 import { SCENARIO_CLIENTS, VEHICULES_DEMO, tourneeDemo } from '../../data/demo';
 import { journaliser, useStore } from '../../data/store';
 import { nouvelId } from '../id';
 import { ErreurReseau, type MessageServeur, type ResultatEnvoi, type Transport } from './types';
 
-const LIEN_SUIVI_DEMO = 'https://suivi.exemple/s/';
+/** Un arrêt tel que le serveur le publie : contenu seulement, sans la progression du livreur. */
+function sansProgression(a: Arret): Arret {
+  return { ...a, statut: 'a_faire', etatClient: 'aucun', heureArriveeEstimee: null, departA: null, arriveeA: null, clotureA: null, issue: null };
+}
+
+/** Même format que la production avec la page statique (URL_SUIVI = « …/# »). */
+const URL_SUIVI_DEMO = 'https://suivi.exemple/#';
 const LIEN_CONFIDENTIALITE_DEMO = 'https://kalyav.exemple/confidentialite';
 
 export class TransportDemo implements Transport {
@@ -37,6 +45,8 @@ export class TransportDemo implements Transport {
   private enAttenteVersApp: MessageServeur[] = [];
   private minuteur: ReturnType<typeof setInterval> | null = null;
   private reponsesPlanifiees = new Set<string>();
+  /** Copie « serveur » de la tournée : c'est elle que le manager simulé modifie. */
+  private tourneeServeur: Tournee | null = null;
 
   private reseauCoupe(): boolean {
     return useStore.getState().coupureSimulee;
@@ -73,7 +83,39 @@ export class TransportDemo implements Transport {
   }
 
   async chargerJournee(_livreurId: string, _date: string) {
-    return { tournee: tourneeDemo(Date.now()), vehicules: VEHICULES_DEMO };
+    if (this.reseauCoupe()) throw new ErreurReseau('Réseau indisponible (coupure simulée)');
+    this.tourneeServeur ??= tourneeDemo(Date.now());
+    return { tournee: structuredClone(this.tourneeServeur), vehicules: VEHICULES_DEMO };
+  }
+
+  /** Démo : un arrêt urgent est ajouté ; le dernier arrêt encore à faire part chez un collègue. */
+  simulerModificationManager() {
+    const locale = useStore.getState().tournee;
+    if (!locale || locale.arrets.length === 0) {
+      journaliser('serveur', 'Manager : aucune tournée en cours, rien à modifier');
+      return;
+    }
+    // Ce serveur simulé vit en mémoire : après un redémarrage de l'app, il a perdu sa copie.
+    // Il la reconstitue depuis la tournée téléchargée, sans les gestes du livreur.
+    const t = (this.tourneeServeur ??= { ...locale, arrets: locale.arrets.map(sansProgression) });
+    const restants = locale.arrets.filter((a) => a.statut === 'a_faire').sort((a, b) => b.ordre - a.ordre);
+    const retire = restants[0];
+    const ordre = Math.max(...t.arrets.map((a) => a.ordre)) + 1;
+    const urgent = {
+      ...(t.arrets[0] as Arret),
+      id: `demo-arret-urgent-${ordre}`,
+      ordre,
+      adresse: '3 rue Mercœur',
+      position: { lat: 47.2196, lon: -1.5602 },
+      client: { nom: 'Pharmacie Mercœur', smsSeulement: false },
+      attributs: ['fragile'] as Arret['attributs'],
+      acces: { consigne: 'Livraison urgente, accueil du personnel' },
+      colis: { nombre: 1, poidsKg: 1, references: ['KX-URGENT'] },
+      statut: 'a_faire' as const,
+    };
+    this.tourneeServeur = { ...t, arrets: [...t.arrets.filter((a) => a.id !== retire?.id), urgent] };
+    journaliser('serveur', `Manager : arrêt urgent ajouté${retire ? `, arrêt ${retire.ordre} réaffecté à un collègue` : ''}`);
+    this.emettre('tournee_modifiee', null, { ajoutes: [urgent.id], retires: retire ? [retire.id] : [], modifies: [] });
   }
 
   // -------------------------------------------------------------------------
@@ -103,6 +145,9 @@ export class TransportDemo implements Transport {
         break;
       case 'arret_reporte':
         maj('reporte');
+        break;
+      case 'arret_mis_en_attente':
+        maj('a_faire');
         break;
       case 'journee_fin':
         this.etats.clear();
@@ -145,7 +190,7 @@ export class TransportDemo implements Transport {
       societe: livreur?.societe ?? 'Kalyav',
       prenomLivreur: livreur?.prenom ?? 'votre livreur',
       heureArrivee: formaterHeure(eta ?? Date.now()),
-      lienSuivi: `${LIEN_SUIVI_DEMO}${arretId.slice(-4)}`,
+      lienSuivi: lienSuivi(URL_SUIVI_DEMO, arretId.slice(-12)),
       lienConfidentialite: LIEN_CONFIDENTIALITE_DEMO,
     };
     const client = a?.client.nom ?? 'client';
@@ -184,7 +229,7 @@ export class TransportDemo implements Transport {
     }, 4_000);
   }
 
-  private emettre<T extends TypeEvenement>(type: T, arretId: string, donnees: DonneesParType[T]) {
+  private emettre<T extends TypeEvenement>(type: T, arretId: string | null, donnees: DonneesParType[T]) {
     const maintenant = new Date().toISOString();
     const evenement = {
       id: nouvelId(),
@@ -214,5 +259,6 @@ export class TransportDemo implements Transport {
     this.reponsesPlanifiees.clear();
     this.enAttenteVersApp = [];
     this.position = null;
+    this.tourneeServeur = null;
   }
 }

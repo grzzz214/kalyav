@@ -20,8 +20,9 @@ import { dureeTrajetEstimeeS } from '../_shared/geo.ts';
 import { signer } from '../_shared/jeton.ts';
 import { masquerNumero } from '../_shared/telephonie.ts';
 import { formaterHeure, minutesLocales, scriptAppel, segmentsSms, texteSms } from '../_shared/sms.ts';
-import { genererSlug } from '../_shared/suivi.ts';
-import { clientService, env, fournisseurTelephonie, json } from '../_shared/serveur.deno.ts';
+import { genererSlug, lienSuivi } from '../_shared/suivi.ts';
+import { clientService, env, fournisseurPour, json } from '../_shared/serveur.deno.ts';
+import type { FournisseurTelephonie } from '../_shared/telephonie.ts';
 
 interface Ligne {
   arret_id: string;
@@ -91,7 +92,16 @@ Deno.serve(async (req) => {
     ? await db.from('positions_live').select('livreur_id, lat, lon, horodatage').in('livreur_id', livreurs)
     : { data: [] as { livreur_id: string; lat: number; lon: number; horodatage: string }[] };
   const positionDe = new Map((positions ?? []).map((p) => [p.livreur_id, p]));
-  const fournisseur = fournisseurTelephonie();
+  // Un fournisseur par société cliente (DÉCIDÉ : au choix du client), résolu une fois par exécution.
+  const fournisseurs = new Map<string, Promise<FournisseurTelephonie>>();
+  const fournisseurDe = (societeId: string) => {
+    let f = fournisseurs.get(societeId);
+    if (!f) {
+      f = fournisseurPour(db, societeId);
+      fournisseurs.set(societeId, f);
+    }
+    return f;
+  };
 
   for (const l of suivis) {
     const a = l.arrets;
@@ -123,6 +133,7 @@ Deno.serve(async (req) => {
 
     async function executer(action: ActionCommunication) {
       const telephone = a.clients?.telephone ?? null;
+      const fournisseur = await fournisseurDe(l.societe_id);
       const evenementServeur = async (type: 'client_notifie' | 'client_reponse', donnees: Record<string, unknown>) => {
         const { error } = await db.from('evenements').insert({
           id: crypto.randomUUID(),
@@ -146,7 +157,8 @@ Deno.serve(async (req) => {
             societe: s.nom,
             prenomLivreur: a.tournees.livreurs?.prenom ?? 'votre livreur',
             heureArrivee: formaterHeure(action.etaMs, s.fuseau),
-            lienSuivi: `${env('URL_SUIVI')}/${await slugSuivi()}`,
+            // Format selon l'hébergement de la page (statique « …/# » ou fonction « …/suivi ») : voir lienSuivi().
+            lienSuivi: lienSuivi(env('URL_SUIVI'), await slugSuivi()),
             lienConfidentialite: s.lien_confidentialite ?? env('URL_CONFIDENTIALITE'),
           });
           const segments = segmentsSms(texte);

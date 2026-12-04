@@ -41,6 +41,19 @@ export function slugValide(s: string): boolean {
   return /^[0-9A-Za-z]{12}$/.test(s);
 }
 
+/**
+ * Lien envoyé au client. `base` = secret URL_SUIVI, selon l'hébergement de la page :
+ * - page statique (suivi-web/) : `https://suivi.exemple.fr/#` → `…/#<code>` ;
+ * - fonction `suivi` derrière un domaine personnalisé : `https://…/functions/v1/suivi` → `…/suivi/<code>`.
+ * `#`, `?` et `=` sont dans l'alphabet GSM-7 : pas de surcoût SMS.
+ */
+export function lienSuivi(base: string, slug: string): string {
+  const b = base.trim();
+  if (!b) throw new Error('URL_SUIVI manquante : aucun lien de suivi possible');
+  if (!b.startsWith('https://')) throw new Error('URL_SUIVI doit commencer par https://');
+  return /[#=/]$/.test(b) ? b + slug : `${b}/${slug}`;
+}
+
 export function echapperHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }

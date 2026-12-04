@@ -1,6 +1,6 @@
 # App Livraison — Spec côté manager (v0.1)
 
-4 déc. 2026 · @eliott — **Texte source fourni par le fondateur**, recopié tel quel (mise en forme Markdown seulement). ⚠️ Le texte reçu s'arrête au début de la section « Priorisation » (tableau manquant).
+4 déc. 2026 · @eliott — **Texte source fourni par le fondateur**, recopié tel quel (mise en forme Markdown seulement). Le tableau de la section « Priorisation », absent du premier envoi, a été reçu séparément le 4 déc. et ajouté en fin de document.
 
 ## Objet et principes
 
@@ -173,4 +173,25 @@ Côté manager, Terre pèse plus que côté livreur : c'est ici que se jouent l'
 
 PROPOSITION : le MVP manager doit permettre de faire tourner une vraie journée de livraison et de prouver la valeur de l'appel 5 min. Le tableau de bord complet attend la V2 ; quatre indicateurs suffisent pour démarrer. Change la colonne Priorité directement si tu n'es pas d'accord.
 
-*(Le texte reçu s'arrête ici : tableau de priorisation manquant.)*
+| Fonction | Priorité | Pourquoi |
+|---|---|---|
+| Comptes, rôles, étanchéité par société | P0 | Fondation de sécurité |
+| Import CSV et vérification des adresses | P0 | Sans colis, pas de tournée |
+| Ordre automatique simple, ajustement manuel, affectation | P0 | Prérequis de l'app livreur |
+| Publication vers l'app livreur et mises à jour en direct | P0 | Lien entre les deux apps |
+| Live : carte, liste des tournées, alertes critiques et hautes | P0 | Demandé dans ton squelette |
+| Détail d'une tournée avec preuves | P0 | Litiges dès le premier jour |
+| Réaffecter un arrêt, écran À replanifier | P0 | Gestion des imprévus |
+| 4 indicateurs : premier passage, ponctualité, absences évitées, coût télécom | P0 | Prouver la valeur aux sociétés clientes |
+| Purge automatique et journal d'accès | P0 | Obligation CNIL |
+| Tableau de bord complet et export | P1 | Après quelques semaines de données |
+| Import par API | P1 | P0 si les clients ont déjà un logiciel |
+| Recherche des livraisons et historique des échanges | P1 | Service client |
+| Mode prestataire pour indépendants | P1 | P0 si des clients travaillent avec des indépendants |
+| Consultation sur téléphone | P1 | Managers sur le terrain |
+| Note de satisfaction client | P1 | Mesure de la qualité perçue |
+| Suggestions automatiques de réaffectation | P2 | Premier agent, après accumulation de données |
+| Portail donneur d'ordre | P2 | Nouveau public |
+| Connecteurs e-commerce | P2 | Après l'API |
+
+*(Tableau reçu séparément le 4 décembre 2026, en réponse à la question ouverte n° 4, et recopié tel quel.)*

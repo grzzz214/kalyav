@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { echapperHtml, genererSlug, nettoyerConsigne, rendreSuiviHtml, slugValide, type VueSuivi } from '../supabase/functions/_shared/suivi';
+import { echapperHtml, genererSlug, lienSuivi, nettoyerConsigne, rendreSuiviHtml, slugValide, type VueSuivi } from '../supabase/functions/_shared/suivi';
 
 const vue = (partiel: Partial<VueSuivi> = {}): VueSuivi => ({
   societe: 'Kalyav Express',
@@ -53,5 +53,21 @@ describe('page de suivi client', () => {
     expect(nettoyerConsigne('   ')).toBeNull();
     expect(nettoyerConsigne(42)).toBeNull();
     expect(nettoyerConsigne('x'.repeat(400))?.length).toBe(280);
+  });
+});
+
+describe('lien de suivi envoyé par SMS', () => {
+  const slug = 'Ab12Cd34Ef56';
+  it('page statique : le code après # (lu par suivi-web/suivi.js)', () => {
+    expect(lienSuivi('https://suivi.exemple.fr/#', slug)).toBe('https://suivi.exemple.fr/#Ab12Cd34Ef56');
+    expect(lienSuivi('https://suivi.exemple.fr/?s=', slug)).toBe('https://suivi.exemple.fr/?s=Ab12Cd34Ef56');
+  });
+  it('fonction suivi derrière un domaine personnalisé : le code en fin de chemin', () => {
+    expect(lienSuivi('https://api.exemple.fr/functions/v1/suivi', slug)).toBe('https://api.exemple.fr/functions/v1/suivi/Ab12Cd34Ef56');
+    expect(lienSuivi('https://api.exemple.fr/functions/v1/suivi/', slug)).toBe('https://api.exemple.fr/functions/v1/suivi/Ab12Cd34Ef56');
+  });
+  it('refuse une base absente ou non HTTPS plutôt que d’envoyer un lien cassé', () => {
+    expect(() => lienSuivi('', slug)).toThrow(/URL_SUIVI/);
+    expect(() => lienSuivi('http://suivi.exemple.fr/#', slug)).toThrow(/https/);
   });
 });

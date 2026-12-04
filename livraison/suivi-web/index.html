@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <!--
+    Page de suivi client, statique : à déposer chez n'importe quel hébergeur (ou sur un domaine personnalisé).
+    À RÉGLER AU DÉPLOIEMENT : l'adresse de la fonction « suivi ». Elle n'est JAMAIS lue dans le lien
+    (un lien piégé ne peut pas faire afficher de fausses informations sous le domaine de la société).
+  -->
+  <meta name="kalyav-api" content="https://REF_PROJET.supabase.co/functions/v1/suivi">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Suivi de livraison</title>
+  <link rel="stylesheet" href="suivi.css">
+  <script src="suivi.js" defer></script>
+</head>
+<body>
+  <main id="page" aria-live="polite">
+    <p class="discret">Chargement du suivi…</p>
+  </main>
+</body>
+</html>

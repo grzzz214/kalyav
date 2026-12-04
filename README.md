@@ -5,7 +5,7 @@ L'application ne se contente pas d'afficher des données : chaque jour, elle les
 
 > ⚕️ Les recommandations sont générales et ne remplacent pas l'avis d'un médecin ou d'un professionnel de santé.
 
-> **Autre produit dans ce dépôt : [App Livraison](livraison/README.md)** (app livreur Expo + back-end Supabase), dans `livraison/`, avec ses propres dépendances et tests. État global : [`KALYAV_STATE.md`](KALYAV_STATE.md).
+> **Autre produit dans ce dépôt : [App Livraison](livraison/README.md)** (app livreur Expo, console manager web, page de suivi client, back-end Supabase), dans `livraison/`, avec ses propres dépendances et tests. État global : [`KALYAV_STATE.md`](KALYAV_STATE.md).
 
 ## Démarrer
 

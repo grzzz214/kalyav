@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from '../../ui/icones';
 import type { ActionSuivante, MotifEchec } from '../../../supabase/functions/_shared/contract';
+import { PHOTO_DEMO_LIVREUR } from '../../data/imagesDemo';
 import { useStore } from '../../data/store';
 import { resumeAcces, validerEchec, validerLivraison } from '../../services/controleur';
 import { nouvelId } from '../../services/id';
@@ -51,11 +52,7 @@ const ACTIONS: { id: ActionSuivante; libelle: string; icone: LucideIcon }[] = [
 ];
 
 /** Démo web uniquement : pas d'appareil photo dans le navigateur de démonstration. */
-const PHOTO_DEMO =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="#8a6d4b"/><rect x="230" y="60" width="180" height="300" fill="#5a3e24"/><circle cx="385" cy="215" r="8" fill="#d8c08a"/><rect x="120" y="290" width="120" height="90" fill="#c8a165"/><rect x="120" y="320" width="120" height="10" fill="#a88145"/><text x="20" y="40" font-family="sans-serif" font-size="22" fill="#fff">Photo de démonstration</text></svg>',
-  );
+const PHOTO_DEMO = PHOTO_DEMO_LIVREUR;
 
 export default function Livraison() {
   const t = useTheme();

@@ -1,0 +1,16 @@
+body { font-family: system-ui, sans-serif; background: #F4F5F7; color: #121417; margin: 0; }
+main { padding: 24px; max-width: 480px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 8px 0; }
+.societe { font-weight: 700; margin: 0 0 16px; }
+.eta { font-size: 48px; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.discret { color: #4B5360; }
+button { font: inherit; font-size: 18px; padding: 14px 18px; border-radius: 12px; border: 0; margin: 6px 6px 6px 0; background: #2F80ED; color: #fff; cursor: pointer; min-height: 48px; }
+button.ok { background: #2EA043; }
+button.attention { background: #F2A900; color: #121417; }
+button:disabled { opacity: 0.5; }
+label { display: block; margin: 20px 0 6px; }
+input { font: inherit; font-size: 18px; padding: 12px; width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid #C9CCD1; }
+.badge { background: #E3F1E6; padding: 10px 12px; border-radius: 10px; }
+.erreur { background: #FBE4E5; padding: 10px 12px; border-radius: 10px; }
+footer { margin-top: 32px; font-size: 13px; }
+a { color: #2F80ED; }

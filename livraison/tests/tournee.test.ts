@@ -3,6 +3,7 @@ import {
   appliquerClientNotifie,
   appliquerReponseClient,
   arretCourant,
+  arretsMisEnAttentePar,
   arretSuivant,
   arriver,
   demarrer,
@@ -28,11 +29,19 @@ describe('tournée', () => {
     expect(arretSuivant(enRoute, 'a2')?.id).toBe('a1');
   });
 
-  it('un seul arrêt en route à la fois', () => {
+  it('le livreur choisit l’ordre : GO sur un autre arrêt met l’arrêt actif en attente', () => {
     let a = demarrer(base(), 'a1', T, T);
+    expect(arretsMisEnAttentePar(a, 'a3').map((x) => x.id)).toEqual(['a1']);
+    a = demarrer(a, 'a3', T, T);
+    expect(a.filter((x) => x.statut === 'en_route').map((x) => x.id)).toEqual(['a3']);
+    expect(a.find((x) => x.id === 'a1')).toMatchObject({ statut: 'a_faire', heureArriveeEstimee: null, departA: null });
+    expect(arretCourant(a)?.id).toBe('a3');
+  });
+
+  it('même sur place, un GO ailleurs remet l’arrêt « à faire »', () => {
+    let a = arriver(base(), 'a1', T);
     a = demarrer(a, 'a2', T, T);
-    expect(a.filter((x) => x.statut === 'en_route').map((x) => x.id)).toEqual(['a2']);
-    expect(a.find((x) => x.id === 'a1')?.heureArriveeEstimee).toBeNull();
+    expect(a.find((x) => x.id === 'a1')).toMatchObject({ statut: 'a_faire', arriveeA: null });
   });
 
   it('parcours complet : GO → arrivée → livré, puis l’arrêt suivant', () => {

@@ -1,7 +1,7 @@
 import '../services/tacheLocalisation';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -20,10 +20,12 @@ export default function Racine() {
   const [polices] = useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_800ExtraBold });
   const hydrate = useStore((s) => s.hydrate);
   const t = useTheme();
+  // Le poste manager (web) partage le projet : pas de synchro livreur ni de surcouche de conduite.
+  const estManager = usePathname().startsWith('/manager');
 
   useEffect(() => {
-    if (hydrate) void initialiserApp();
-  }, [hydrate]);
+    if (hydrate && !estManager) void initialiserApp();
+  }, [hydrate, estManager]);
 
   if (!polices || !hydrate) {
     return (
@@ -37,8 +39,12 @@ export default function Racine() {
     <SafeAreaProvider>
       <StatusBar style={t.mode === 'nuit' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fond }, animation: 'fade' }} />
-      <Celebration />
-      <SurcoucheConduite />
+      {estManager ? null : (
+        <>
+          <Celebration />
+          <SurcoucheConduite />
+        </>
+      )}
     </SafeAreaProvider>
   );
 }

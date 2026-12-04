@@ -24,6 +24,8 @@ export const TYPES_EVENEMENT = [
   'livraison_ok',
   'livraison_echec',
   'arret_reporte',
+  'arret_mis_en_attente',
+  'tournee_modifiee',
   'signalement',
   'incident',
 ] as const;
@@ -41,12 +43,13 @@ export const TYPES_EMIS_PAR_LIVREUR = [
   'livraison_ok',
   'livraison_echec',
   'arret_reporte',
+  'arret_mis_en_attente',
   'signalement',
   'incident',
 ] as const satisfies readonly TypeEvenement[];
 
-/** Émis par le serveur (télécom, page de suivi client). */
-export const TYPES_EMIS_PAR_SERVEUR = ['client_notifie', 'client_reponse', 'consigne_client'] as const satisfies readonly TypeEvenement[];
+/** Émis par le serveur (télécom, page de suivi client, modifications du manager). */
+export const TYPES_EMIS_PAR_SERVEUR = ['client_notifie', 'client_reponse', 'consigne_client', 'tournee_modifiee'] as const satisfies readonly TypeEvenement[];
 
 /**
  * Minimisation RGPD : seuls ces événements portent une position.
@@ -114,6 +117,10 @@ export interface DonneesParType {
   livraison_echec: { motif: MotifEchec; action_suivante: ActionSuivante; photo_id: string | null; note: string | null };
   /** PROPOSITION (absent de la spec v0.1) : saut d'un arrêt quand le client annonce son absence. */
   arret_reporte: { motif: 'client_absent_annonce' };
+  /** DÉCIDÉ (4 déc.) : le livreur change l'ordre ; l'arrêt en cours repasse « à faire » (plus d'appel à ce client). */
+  arret_mis_en_attente: { raison: 'changement_ordre' };
+  /** Le manager a modifié la tournée publiée : l'app la recharge et l'annonce à la voix. */
+  tournee_modifiee: { ajoutes: string[]; retires: string[]; modifies: string[] };
   signalement: { categorie: CategorieSignalement };
   incident: { type: TypeIncident };
 }
@@ -195,6 +202,15 @@ function erreursDonnees(type: TypeEvenement, d: Record<string, unknown>): string
     case 'arret_reporte':
       exiger(d.motif === 'client_absent_annonce', 'motif invalide');
       break;
+    case 'arret_mis_en_attente':
+      exiger(d.raison === 'changement_ordre', 'raison invalide');
+      break;
+    case 'tournee_modifiee':
+      for (const cle of ['ajoutes', 'retires', 'modifies'] as const) {
+        const v = d[cle];
+        exiger(Array.isArray(v) && v.length <= 500 && v.every((x) => typeof x === 'string'), `${cle} : liste d’identifiants attendue`);
+      }
+      break;
     case 'signalement':
       exiger(contient(CATEGORIES_SIGNALEMENT, d.categorie), 'categorie invalide');
       break;
@@ -217,6 +233,7 @@ const TYPES_AVEC_ARRET: readonly TypeEvenement[] = [
   'livraison_ok',
   'livraison_echec',
   'arret_reporte',
+  'arret_mis_en_attente',
 ];
 
 /** Valide une enveloppe. Retourne la liste des erreurs (vide si valide). */
@@ -232,6 +249,7 @@ export function validerEvenement(brut: unknown): string[] {
     e.push('horodatage_appareil ISO avec fuseau requis');
   }
   if (TYPES_AVEC_ARRET.includes(type) && !(typeof ev.arret_id === 'string' && ev.arret_id.length > 0)) e.push('arret_id requis');
+  if (type === 'tournee_modifiee' && !(typeof ev.tournee_id === 'string' && ev.tournee_id.length > 0)) e.push('tournee_id requis');
 
   const pos = ev.position as Record<string, unknown> | null | undefined;
   if (pos !== null && pos !== undefined) {

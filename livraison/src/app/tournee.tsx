@@ -61,19 +61,18 @@ export default function EcranTournee() {
         contentContainerStyle={{ padding: espace.l, gap: espace.m, paddingBottom: 140 }}
         ListHeaderComponent={
           <View style={{ gap: espace.m, marginBottom: espace.xs }}>
-            <Ligne style={{ justifyContent: 'space-between' }}>
-              <View>
-                <Texte v="libelle" couleur={t.texteDiscret}>
-                  TOURNÉE
-                </Texte>
-                <Texte v="titre">{p.restants ? `${p.restants} arrêt${p.restants > 1 ? 's' : ''} restant${p.restants > 1 ? 's' : ''}` : 'Terminée'}</Texte>
-              </View>
-              <Ligne>
-                <BoutonRond icone={Pause} libelle="Pause" onPress={() => void pause()} />
-                <BoutonRond icone={Flag} libelle="Fin" onPress={() => router.push('/fin-de-journee')} />
-                <BoutonRond icone={Settings} libelle="Réglages" onPress={() => router.push('/reglages')} />
-              </Ligne>
+            {/* Boutons au-dessus du titre : sur un téléphone de 360 px, titre et boutons ne tiennent pas sur une ligne. */}
+            <Ligne style={{ justifyContent: 'flex-end' }}>
+              <BoutonRond icone={Pause} libelle="Pause" onPress={() => void pause()} />
+              <BoutonRond icone={Flag} libelle="Fin" onPress={() => router.push('/fin-de-journee')} />
+              <BoutonRond icone={Settings} libelle="Réglages" onPress={() => router.push('/reglages')} />
             </Ligne>
+            <View>
+              <Texte v="libelle" couleur={t.texteDiscret}>
+                TOURNÉE
+              </Texte>
+              <Texte v="titre">{p.restants ? `${p.restants} arrêt${p.restants > 1 ? 's' : ''} restant${p.restants > 1 ? 's' : ''}` : 'Terminée'}</Texte>
+            </View>
             <EtatSynchro />
             <Avis />
             <CarteArrets arrets={tournee.arrets} depot={tournee.depot.position} position={position} courantId={courant?.id ?? null} hauteur={Math.round(height / 3)} />
