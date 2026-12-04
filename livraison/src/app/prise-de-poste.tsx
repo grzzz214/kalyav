@@ -6,7 +6,7 @@ import { CircleCheck, Circle, Play, Smartphone, Truck, TriangleAlert } from '../
 import { estPoidsLourd, NOM_APP } from '../core/navigation';
 import { heureCourte } from '../core/temps';
 import { afficherAvis, useStore } from '../data/store';
-import { choisirVehicule, confirmerSupport, dateDuJour, demarrerJournee, preparerJournee } from '../services/controleur';
+import { choisirVehicule, confirmerSupport, dateDuJour, demarrerJournee, preparerJournee, routeJourneeEnCours } from '../services/controleur';
 import { Carte, Ecran, GrosBouton, Ligne, Texte } from '../ui/composants/base';
 import { espace } from '../ui/theme';
 import { useTheme } from '../ui/useTheme';
@@ -24,7 +24,7 @@ export default function PriseDePoste() {
 
   useEffect(() => {
     if (journee === 'en_cours') {
-      router.replace('/tournee');
+      router.replace(routeJourneeEnCours() as never);
       return;
     }
     preparerJournee()

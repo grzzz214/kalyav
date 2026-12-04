@@ -118,6 +118,21 @@ begin
   end;
 end $$;
 
+-- Créneau à cheval sur minuit (23 h → 1 h, heure de Paris) : la replanification garde sa durée.
+reset role;
+insert into public.arrets (id, societe_id, tournee_id, ordre, adresse, ville, lat, lon, creneau_debut, creneau_fin, client_nom, statut) values
+  ('a0000000-0000-4000-8000-0000000000e8', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-0000000000f1', 8,
+   '11 rue de la Marne', 'Nantes', 47.2158, -1.5538, '2026-12-04 23:00+01', '2026-12-05 01:00+01', 'M. Tard', 'echec');
+set role authenticated;
+set request.jwt.claim.sub = 'a0000000-0000-4000-8000-00000000eeee';
+do $$
+declare v_nouveau uuid;
+begin
+  v_nouveau := public.replanifier_arret('a0000000-0000-4000-8000-0000000000e8', 'a0000000-0000-4000-8000-0000000000f9');
+  assert (select creneau_debut from public.arrets where id = v_nouveau) = '2026-12-05 23:00+01'::timestamptz, 'début : même heure locale, le jour de la tournée cible';
+  assert (select creneau_fin - creneau_debut from public.arrets where id = v_nouveau) = interval '2 hours', 'créneau passant minuit : durée conservée';
+end $$;
+
 -- RGPD : replanifier loin prolonge la conservation du numéro jusqu'au nouveau passage (+ délai),
 -- sans jamais la raccourcir ; sinon la purge effacerait le numéro avant l'appel « 5 min ».
 reset role;

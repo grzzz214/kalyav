@@ -58,7 +58,7 @@ describe('monde de démo du manager', () => {
       date: JOUR,
       heureDebutPrevue: new Date(M).toISOString(),
       arrets: [
-        { ordre: 1, adresse: '9 rue Kervégan', ville: 'Nantes', lat: 47.213, lon: -1.555, creneauDebut: new Date(M).toISOString(), creneauFin: new Date(M + 3_600_000).toISOString(), client: 'X', telephone: '+33639980001', smsSeulement: false, attributs: [], acces: {}, colis: { nombre: 1, poidsKg: null, references: [] }, preuveExigee: 'photo', heurePrevue: null },
+        { ordre: 1, adresse: '9 rue Kervégan', ville: 'Nantes', lat: 47.213, lon: -1.555, creneauDebut: new Date(M).toISOString(), creneauFin: new Date(M + 3_600_000).toISOString(), client: 'X', telephone: '+33639980001', smsSeulement: false, attributs: [], acces: {}, colis: { nombre: 1, poidsKg: null, references: [] }, preuveExigee: 'photo', heurePrevue: null, commandeId: null, expediteur: null, commande: null },
       ],
     });
     await expect(api.publierTournee(tId)).rejects.toThrow(/affecter/);
@@ -103,5 +103,68 @@ describe('prestataire indépendant dans la démo', () => {
     await expect(api.trajet(ines.livreur!.id, JOUR)).rejects.toThrow(/prestataire/);
     const karim = (await api.tournees(JOUR)).find((t) => t.livreur?.prenom === 'Karim')!;
     await expect(api.trajet(karim.livreur!.id, JOUR)).resolves.toBeDefined();
+  });
+});
+
+describe('commandes, colis et douchette (démo)', () => {
+  it('commandes reçues par l’API à planifier, réception au dépôt, doublon et code inconnu', async () => {
+    const api = new ApiDemo(M);
+    const file = await api.commandesAPlanifier();
+    expect(file.map((c) => c.reference)).toEqual(['BN-24001', 'BN-24002', 'BN-24003', 'BN-24004']);
+    expect(file[0]?.codesBarres).toEqual(['BN-24001-1', 'BN-24001-2']);
+    const r = await api.scannerColis(' bn-24001-1\r');
+    expect(r).toMatchObject({ resultat: 'ok', etape: 'reception', statut: 'au_depot', reference: 'BN-24001', expediteur: 'Boutique Nantaise' });
+    expect((await api.scannerColis('BN-24001-1')).resultat).toBe('deja_fait');
+    expect((await api.scannerColis('ZZZ-404')).resultat).toBe('inconnu');
+    const [trouvee] = await api.chercherCommandes('bn-24001-2');
+    expect(trouvee?.colis.map((k) => k.statut)).toEqual(['au_depot', 'annonce']);
+  });
+
+  it('chaque arrêt du monde a sa commande ; statuts déduits des arrêts (livré, échec, chargé)', async () => {
+    const api = new ApiDemo(M);
+    const toutes = await api.chercherCommandes('CMD-');
+    const statuts = new Set(toutes.map((c) => c.statut));
+    expect(statuts).toEqual(new Set(['livree', 'en_echec', 'planifiee']));
+    const livree = toutes.find((c) => c.statut === 'livree')!;
+    expect(livree.colis.every((k) => k.statut === 'livre')).toBe(true);
+    const h = await api.historiqueCommande(livree.id);
+    expect(h.scans.map((s) => s.etape)).toEqual(expect.arrayContaining(['chargement', 'livraison']));
+  });
+
+  it('import lié à une commande de l’API ; replanification : la commande suit son nouvel arrêt', async () => {
+    const api = new ApiDemo(M);
+    const [c] = await api.commandesAPlanifier();
+    const brouillon = {
+      nom: 'Test',
+      depotId: 'demo-depot',
+      date: dateLocale(M + 86_400_000),
+      heureDebutPrevue: new Date(M).toISOString(),
+      arrets: [
+        { ordre: 1, adresse: c!.adresse, ville: 'Nantes', lat: 47.2189, lon: -1.569, creneauDebut: new Date(M).toISOString(), creneauFin: new Date(M + 3_600_000).toISOString(), client: c!.destinataire, telephone: null, smsSeulement: false, attributs: [], acces: {}, colis: { nombre: 2, poidsKg: null, references: c!.codesBarres }, preuveExigee: 'photo' as const, heurePrevue: null, commandeId: c!.id, expediteur: c!.expediteur, commande: c!.reference },
+      ],
+    };
+    await api.importerTournee(brouillon);
+    expect((await api.commandesAPlanifier()).map((x) => x.reference)).not.toContain(c!.reference);
+    expect((await api.chercherCommandes(c!.reference))[0]?.statut).toBe('planifiee');
+    await expect(api.importerTournee(brouillon)).rejects.toThrow(/déjà planifiée/);
+
+    const echec = (await api.chercherCommandes('CMD-')).find((x) => x.statut === 'en_echec')!;
+    const [aReplanifier] = (await api.aReplanifier()).filter((a) => a.adresse && echec.adresse.startsWith(a.adresse));
+    const demain = (await api.tournees(dateLocale(M))).find((t) => t.statut === 'publiee')!;
+    await api.replanifierArret(aReplanifier!.id, demain.id);
+    const apres = (await api.chercherCommandes(echec.reference))[0]!;
+    expect(apres.statut).toBe('planifiee');
+    expect((await api.historiqueCommande(apres.id)).tentatives).toHaveLength(2);
+  });
+
+  it('clé d’API : format kx_ + 64 hexadécimaux, début seul conservé, révocable', async () => {
+    const api = new ApiDemo(M);
+    await api.connexion('admin@demo.kalyav');
+    const cle = await api.creerCleApi('demo-exp-pharma');
+    expect(cle).toMatch(/^kx_[0-9a-f]{64}$/);
+    const pharma = (await api.expediteurs()).find((e) => e.id === 'demo-exp-pharma')!;
+    expect(pharma.cleApiDebut).toBe(cle.slice(0, 11));
+    await api.revoquerCleApi('demo-exp-pharma');
+    expect((await api.expediteurs()).find((e) => e.id === 'demo-exp-pharma')?.cleApiDebut).toBeNull();
   });
 });

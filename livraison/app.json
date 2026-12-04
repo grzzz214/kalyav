@@ -12,7 +12,10 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.kalyav.livraison",
       "infoPlist": {
-        "UIBackgroundModes": ["location", "audio"]
+        "UIBackgroundModes": [
+          "location",
+          "audio"
+        ]
       }
     },
     "android": {
@@ -44,7 +47,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "La caméra sert à photographier la preuve de livraison ou de passage.",
+          "cameraPermission": "La caméra sert à photographier la preuve de livraison et à lire les étiquettes des colis. Aucune image d’étiquette n’est conservée.",
           "photosPermission": false,
           "microphonePermission": false
         }
@@ -55,7 +58,14 @@
           "color": "#2F80ED"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "La caméra sert à photographier la preuve de livraison et à lire les étiquettes des colis. Aucune image d’étiquette n’est conservée.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

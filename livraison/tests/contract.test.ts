@@ -42,3 +42,26 @@ describe('contrat d’événements', () => {
     expect(validerEvenement(evenementValide({ type: 'position', arret_id: null, position: null, donnees: {} as never }))).toContain('position requise');
   });
 });
+
+describe('scan d’étiquette (colis_scanne)', () => {
+  const scan = (donnees: Record<string, unknown>, arret_id: string | null = uuid()) =>
+    evenementValide({ type: 'colis_scanne', arret_id, position: null, donnees: donnees as never });
+
+  it('accepte un scan au chargement (sans arrêt) et à la livraison (avec arrêt), sans position', () => {
+    expect(validerEvenement(scan({ code: 'KX-4810', etape: 'chargement' }, null))).toEqual([]);
+    expect(validerEvenement(scan({ code: '3601234567890', etape: 'livraison' }))).toEqual([]);
+  });
+
+  it('refuse un code vide, trop long ou avec des espaces, une étape inconnue, un scan de livraison sans arrêt', () => {
+    expect(validerEvenement(scan({ code: '', etape: 'chargement' }, null)).join()).toMatch(/code invalide/);
+    expect(validerEvenement(scan({ code: 'A'.repeat(65), etape: 'chargement' }, null)).join()).toMatch(/code invalide/);
+    expect(validerEvenement(scan({ code: 'KX 4810', etape: 'chargement' }, null)).join()).toMatch(/code invalide/);
+    expect(validerEvenement(scan({ code: 'KX-4810', etape: 'depot' }, null)).join()).toMatch(/etape invalide/);
+    expect(validerEvenement(scan({ code: 'KX-4810', etape: 'livraison' }, null)).join()).toMatch(/arret_id requis/);
+  });
+
+  it('un scan ne porte jamais de position', () => {
+    const avecPosition = evenementValide({ type: 'colis_scanne', arret_id: null, donnees: { code: 'KX-1', etape: 'chargement' } as never });
+    expect(validerEvenement(avecPosition).join()).toMatch(/position interdite/);
+  });
+});

@@ -4,11 +4,12 @@ import { FlatList, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CircleCheck, Flag, MapPin, Navigation, Pause, Settings } from '../ui/icones';
+import { etatChargement } from '../core/colis';
 import { reglesSuivi } from '../core/prestataire';
 import { arretCourant, etasRestantes, heureFinEstimeeMs, progression } from '../core/tournee';
 import { useStore } from '../data/store';
 import { arrivee, pause, suivant } from '../services/controleur';
-import { BoutonRond, GrosBouton, Ligne, Texte } from '../ui/composants/base';
+import { BoutonRond, Carte, GrosBouton, Ligne, Texte } from '../ui/composants/base';
 import { CarteArrets } from '../ui/composants/CarteArrets';
 import { Avis, BandeauProgression, CarteArret, EtatSynchro } from '../ui/composants/tournee';
 import { espace } from '../ui/theme';
@@ -23,6 +24,7 @@ export default function EcranTournee() {
   const journee = useStore((s) => s.journee);
   // Prestataire indépendant : pas de pause déclarée (il organise son travail librement).
   const pauseProposee = useStore((s) => reglesSuivi(s.livreur?.statutEmploi).pause);
+  const colisCharges = useStore((s) => s.colisCharges);
 
   const maintenant = useMaintenant(30_000);
   const calcul = useMemo(() => {
@@ -78,6 +80,21 @@ export default function EcranTournee() {
             </View>
             <EtatSynchro />
             <Avis />
+            {(() => {
+              // Rappel de chargement tant qu'aucun arrêt n'est commencé.
+              const c = etatChargement(tournee.arrets, colisCharges);
+              if (!c.attendus || !c.manquants.length || tournee.arrets.some((x) => x.statut !== 'a_faire')) return null;
+              return (
+                <Carte onPress={() => router.push('/scan?mode=chargement' as never)} style={{ borderColor: t.attention }}>
+                  <Texte v="corpsFort">
+                    Chargement : {c.charges} / {c.attendus} colis
+                  </Texte>
+                  <Texte v="petit" couleur={t.texteDoux}>
+                    Touchez pour scanner les {c.manquants.length} colis restants.
+                  </Texte>
+                </Carte>
+              );
+            })()}
             <CarteArrets arrets={tournee.arrets} depot={tournee.depot.position} position={position} courantId={courant?.id ?? null} hauteur={Math.round(height / 3)} />
             <BandeauProgression p={p} finEstimee={calcul.fin} />
           </View>

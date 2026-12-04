@@ -13,6 +13,11 @@ import {
   type ApiManager,
   type ArretAReplanifier,
   type Brouillon,
+  type CommandeAPlanifier,
+  type CommandeResume,
+  type Expediteur,
+  type HistoriqueCommande,
+  type ScanDepot,
   type ConfigTelephonie,
   type DemandeTelephonie,
   type DetailTournee,
@@ -352,6 +357,9 @@ export class ApiSupabase implements ApiManager {
           colis: a.colis,
           preuve_exigee: a.preuveExigee,
           heure_prevue: a.heurePrevue,
+          commande_id: a.commandeId,
+          expediteur: a.expediteur,
+          commande: a.commande,
         })),
       },
     });
@@ -427,5 +435,82 @@ export class ApiSupabase implements ApiManager {
 
   abonner() {
     return () => undefined;
+  }
+
+  // ------------------------------------------------------------------ commandes et colis
+  async chercherCommandes(texte: string): Promise<CommandeResume[]> {
+    type Ligne = Omit<CommandeResume, 'tournee'> & { tournee: string | null };
+    return this.rpc<Ligne[]>('chercher_commandes', { p_texte: texte });
+  }
+
+  async historiqueCommande(commandeId: string): Promise<HistoriqueCommande> {
+    const r = await this.rpc<{
+      scans: HistoriqueCommande['scans'];
+      tentatives: { arret_id: string; date: string; tournee: string | null; statut: string; motif_echec: string | null; livre_le: string | null }[];
+    } | null>('historique_commande', { p_commande: commandeId });
+    return {
+      scans: r?.scans ?? [],
+      tentatives: (r?.tentatives ?? []).map((t) => ({ arretId: t.arret_id, date: t.date, tournee: t.tournee, statut: t.statut, motifEchec: t.motif_echec, livreLe: t.livre_le })),
+    };
+  }
+
+  async commandesAPlanifier(): Promise<CommandeAPlanifier[]> {
+    const lignes = await this.tout<{
+      id: string;
+      reference: string;
+      destinataire: string;
+      adresse: string;
+      code_postal: string;
+      ville: string;
+      date_souhaitee: string | null;
+      heure_debut: string | null;
+      heure_fin: string | null;
+      consignes: string | null;
+      attributs: string[];
+      expediteur: { nom: string } | null;
+      colis: { code_barres: string; poids_kg: number | null }[];
+    }>(
+      '/commandes?select=id,reference,destinataire,adresse,code_postal,ville,date_souhaitee,heure_debut,heure_fin,consignes,attributs,' +
+        'expediteur:expediteurs(nom),colis(code_barres,poids_kg)&statut=eq.a_planifier&order=cree_le',
+    );
+    return lignes.map((c) => ({
+      id: c.id,
+      reference: c.reference,
+      expediteur: c.expediteur?.nom ?? null,
+      destinataire: c.destinataire,
+      adresse: c.adresse,
+      codePostal: c.code_postal,
+      ville: c.ville,
+      dateSouhaitee: c.date_souhaitee,
+      heureDebut: c.heure_debut?.slice(0, 5) ?? null,
+      heureFin: c.heure_fin?.slice(0, 5) ?? null,
+      consignes: c.consignes,
+      attributs: c.attributs,
+      codesBarres: c.colis.map((k) => k.code_barres),
+      poidsKg: c.colis.some((k) => k.poids_kg !== null) ? c.colis.reduce((t, k) => t + Number(k.poids_kg ?? 0), 0) : null,
+    }));
+  }
+
+  async scannerColis(code: string): Promise<ScanDepot> {
+    return this.rpc<ScanDepot>('scanner_colis', { p_code: code });
+  }
+
+  async expediteurs(): Promise<Expediteur[]> {
+    const lignes = await this.tout<{ id: string; nom: string; cle_api_debut: string | null; cle_api_creee_le: string | null }>(
+      '/expediteurs?select=id,nom,cle_api_debut,cle_api_creee_le&actif=is.true&order=nom',
+    );
+    return lignes.map((e) => ({ id: e.id, nom: e.nom, cleApiDebut: e.cle_api_debut, cleApiCreeeLe: e.cle_api_creee_le }));
+  }
+
+  async creerExpediteur(nom: string) {
+    await this.rpc('creer_expediteur', { p_nom: nom });
+  }
+
+  async creerCleApi(expediteurId: string): Promise<string> {
+    return this.rpc<string>('creer_cle_api', { p_expediteur: expediteurId });
+  }
+
+  async revoquerCleApi(expediteurId: string) {
+    await this.rpc('revoquer_cle_api', { p_expediteur: expediteurId });
   }
 }

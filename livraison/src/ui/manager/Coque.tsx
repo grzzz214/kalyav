@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { router, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { deconnecterManager, useManager } from '../../services/manager';
-import { Activity, CalendarClock, ChartColumn, FileSpreadsheet, LogOut, Settings, Users, type LucideIcon } from '../icones';
+import { Activity, CalendarClock, ChartColumn, FileSpreadsheet, LogOut, PackageSearch, ScanBarcode, Settings, Users, type LucideIcon } from '../icones';
 import { espace, rayon } from '../theme';
 import { useTheme } from '../useTheme';
 import { Texte } from '../composants/base';
@@ -13,6 +13,8 @@ const ENTREES: { href: string; libelle: string; icone: LucideIcon }[] = [
   { href: '/manager/live', libelle: 'Live', icone: Activity },
   { href: '/manager/preparation', libelle: 'Préparation', icone: FileSpreadsheet },
   { href: '/manager/replanifier', libelle: 'À replanifier', icone: CalendarClock },
+  { href: '/manager/commandes', libelle: 'Commandes', icone: PackageSearch },
+  { href: '/manager/reception', libelle: 'Réception', icone: ScanBarcode },
   { href: '/manager/indicateurs', libelle: 'Indicateurs', icone: ChartColumn },
   { href: '/manager/equipe', libelle: 'Équipe', icone: Users },
   { href: '/manager/reglages', libelle: 'Réglages', icone: Settings },
@@ -22,6 +24,7 @@ export function Coque({ titre, surTitre, droite, children }: { titre: string; su
   const t = useTheme();
   const { width } = useWindowDimensions();
   const large = width >= 900;
+  const tablette = !large && width >= 600;
   const chemin = usePathname();
   const session = useManager((s) => s.session);
 
@@ -63,8 +66,11 @@ export function Coque({ titre, surTitre, droite, children }: { titre: string; su
             </Texte>
           </Pressable>
         </View>
+      ) : tablette ? (
+        // Tablette : toutes les entrées visibles, sur deux lignes si besoin.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: espace.s, gap: espace.xs, borderBottomWidth: 1, borderBottomColor: t.bordure }}>{navigation}</View>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: t.bordure }} contentContainerStyle={{ padding: espace.s, gap: espace.xs }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: t.bordure }} contentContainerStyle={{ padding: espace.s, gap: espace.xs }}>
           {navigation}
         </ScrollView>
       )}

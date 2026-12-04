@@ -15,6 +15,8 @@ Objectif suivant, remplacer le logiciel des sociétés clientes : [`docs/REMPLAC
 | ![](docs/captures/1-prise-de-poste.png) | ![](docs/captures/2-tournee.png) | ![](docs/captures/3-conduite.png) | ![](docs/captures/4-client-absent.png) |
 | **Livraison** | **Hors réseau** | **Nuit** | **Récap** |
 | ![](docs/captures/5-livraison.png) | ![](docs/captures/6-hors-reseau.png) | ![](docs/captures/7-nuit.png) | ![](docs/captures/8-recap.png) |
+| **Chargement (scan)** | **Remise : colis d'un autre arrêt** | | |
+| ![](docs/captures/9-chargement.png) | ![](docs/captures/10-remise-scan.png) | | |
 
 **Console manager**
 
@@ -23,6 +25,8 @@ Objectif suivant, remplacer le logiciel des sociétés clientes : [`docs/REMPLAC
 | ![](docs/captures/manager/1-live.png) | ![](docs/captures/manager/2-detail-tournee.png) | ![](docs/captures/manager/3-verification-adresses.png) |
 | **Répartition et ordre** | **Indicateurs** | **Réglages et télécom** |
 | ![](docs/captures/manager/4-repartition.png) | ![](docs/captures/manager/5-indicateurs.png) | ![](docs/captures/manager/6-reglages-telecom.png) |
+| **Réception à la douchette** | **Commande et lectures d'étiquettes** | |
+| ![](docs/captures/manager/8-reception.png) | ![](docs/captures/manager/9-commande.png) | |
 
 *Captures du mode démo (export web, Chromium), données fictives. Tablette : [`7-live-tablette.png`](docs/captures/manager/7-live-tablette.png).*
 
@@ -45,7 +49,7 @@ npx expo start          # w = navigateur ; i / a = simulateur (voir « Appareil 
 Vérifications (toutes exécutées, voir plus bas) :
 
 ```bash
-npm test                         # 133 tests vitest (cœur métier, manager, règles serveur partagées)
+npm test                         # 152 tests vitest (cœur métier, manager, commandes, règles serveur partagées)
 npx tsc --noEmit                 # typage strict
 npx expo lint                    # lint (règles du compilateur React comprises)
 node suivi-web/test-navigateur.cjs              # page de suivi dans Chromium (API simulée)
@@ -72,7 +76,7 @@ PGHOST=… ./supabase/tests/lancer.sh             # tests SQL (PostgreSQL 15+ av
 | Pause (GPS réellement arrêté), fin de journée, récap | `src/app/pause.tsx`, `fin-de-journee.tsx` |
 | Voix (annonces, « Répète »), vibrations, célébration, thème jour/nuit au soleil | `services/voix.ts`, `core/soleil.ts` |
 
-Hors P0 (non faits) : signature et code à 4 chiffres, appel manuel masqué, bouton Incident, où se garer,
+Hors P0 (non faits) : signature et code à 4 chiffres (la preuve « scan » est faite), appel manuel masqué, bouton Incident, où se garer,
 navigation intégrée, compteur de vitesse, signalements, assistant vocal (reconnaissance).
 
 ## Console manager (P0 de la priorisation)
@@ -92,6 +96,25 @@ navigation intégrée, compteur de vitesse, signalements, assistant vocal (recon
 Choix notables (détails dans DECISIONS, D14 à D22) : console web dans le même projet ; géocodage par la
 Géoplateforme de l'IGN (adresse « à vérifier » si score < 0,7 ou résultat moins précis qu'un numéro) ;
 heures affichées dans le fuseau de la société, pas celui du navigateur ; Live rafraîchi toutes les 10 s.
+
+## Commandes, colis et étiquettes
+
+Le logiciel actuel des sociétés clientes sert à la livraison, aux commandes et au scan des étiquettes (F11).
+Kalyav reprend ces usages (décisions D27 à D31) :
+
+| Usage | Où |
+|---|---|
+| **Commandes des expéditeurs par API** (clé par expéditeur, idempotente) | fonction `supabase/functions/commandes`, guide [`docs/API_COMMANDES.md`](docs/API_COMMANDES.md) |
+| Commandes par fichier : colonnes `expediteur`, `commande`, `code_barres` (plusieurs par ligne) | `src/core/manager/importCsv.ts` |
+| Préparation à partir des commandes reçues par l'API | Préparation, étape 1 : « Ajouter N commandes de l'API » |
+| **Réception et retour au dépôt** à la douchette | console : Réception (`src/app/manager/reception.tsx`) |
+| Recherche (référence, code-barres, destinataire, adresse), historique des lectures, expéditeurs et clés | console : Commandes |
+| **Scan au chargement** du véhicule, puis **à la remise** (preuve « scan » sans photo) | app : `src/app/scan.tsx`, caméra `src/ui/composants/Scanner.tsx` |
+| Colis, statuts et historique en base | `supabase/migrations/20261204200000_livraison_commandes.sql` |
+
+Démo : console → Réception, essayer `BN-24001-1` ; Commandes → chercher `BN-24001` ; Préparation → « Ajouter 4 commandes
+de l'API ». App livreur : après « Démarrer ma journée », écran de chargement (« Simuler un scan ») ; l'arrêt 7
+(2 quai de la Fosse) exige la preuve « scan ».
 
 ## Mode prestataire (livreurs indépendants)
 
@@ -189,7 +212,7 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 
 **FAIT (exécuté ici)**
 
-- 133 tests unitaires : conduite, tournée, ordre libre, mode prestataire, fusion des mises à jour, file hors ligne, navigation
+- 152 tests unitaires : conduite, tournée, ordre libre, mode prestataire, étiquettes (chargement, remise), commandes de l'API, fusion des mises à jour, file hors ligne, navigation
   poids lourds, règles SMS/appel, Twilio (requêtes et TwiML, sur réponses simulées), page de suivi, format des liens et longueur des SMS,
   import CSV, géocodage (sur une réponse réelle de la Géoplateforme), ordre automatique, alertes, indicateurs, fuseaux.
 - Typage strict et lint propres. Fonctions serveur typées avec `deno check`.
@@ -198,7 +221,9 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
   et des positions en pause, purge, indicateurs, codes d'activation, un seul arrêt actif par tournée,
   secrets télécom illisibles, import → affectation → publication, réaffectation, replanification
   (et conservation du numéro du client jusqu'au nouveau passage), mode prestataire (position refusée hors trajet,
-  ni marqueur ni trajet pour le manager, purge à 1 jour ; test vérifié en échec sans la migration).
+  ni marqueur ni trajet pour le manager, purge à 1 jour ; test vérifié en échec sans la migration), commandes et colis
+  (clé d'API réservée à l'admin et hachée, réception idempotente, scan au dépôt, import lié, chargement, remise,
+  livraison et échec, replanification qui emporte la commande, recherche, étanchéité entre sociétés).
 - Parcours dans Chromium (export web, mode démo), sans erreur console :
   - livreur : connexion, prise de poste, GO, conduite, appel 5 min, livraison photo, client injoignable puis
     échec « absent », livraison hors réseau puis resynchronisation, client absent annoncé, thème nuit, pause,
@@ -207,6 +232,11 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
     réaffectation, replanification, indicateurs, équipe, réglages, journal des accès, tablette ;
   - mode prestataire : pas de marqueur ni d'alerte de surveillance pour Inès, pas de bouton trajet, création d'un
     prestataire avec avertissement, information RGPD dédiée et pas de bouton Pause côté livreur ;
+  - étiquettes côté livreur : écran de chargement après la prise de poste (code inconnu signalé, saisie du code,
+    chargement complet), remise à l'arrêt 7 avec preuve « scan » (colis d'un autre arrêt signalé), livraison sans photo ;
+  - commandes côté console : douchette (focus conservé, doublon, code inconnu, rafale de 3 lectures), recherche par
+    code-barres, historique, clé d'API montrée une fois, préparation et publication d'une tournée à partir des
+    commandes reçues par l'API ;
   - page de suivi : réponse « présent », consigne, lien expiré, injection de HTML neutralisée ;
     publication sur une copie locale de `gh-pages` (seuls 3 fichiers ajoutés dans `suivi/`, relance sans effet,
     adresses d'API invalides refusées), puis page servie comme GitHub Pages sous `/kalyav/suivi/`, à côté de l'app coach.
@@ -219,6 +249,8 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 - Fonctions serveur contre un vrai Supabase (orchestrateur, suivi, retour télécom, activation),
   transport Supabase de l'app et API Supabase de la console.
 - Envoi réel par Twilio (SMS, appel, retour des touches).
+- API de commandes contre un vrai serveur ; lecture d'étiquettes réelles par la caméra d'un téléphone (types de
+  codes-barres des expéditeurs, lumière du dépôt, étiquettes froissées) ; douchettes du marché.
 - Publication réelle sur GitHub Pages (attend le projet Supabase et le feu vert pour écrire dans `gh-pages`).
 - Sur téléphone réel :
   - GPS en arrière-plan derrière Waze, et sa tenue chez les fabricants Android agressifs ;

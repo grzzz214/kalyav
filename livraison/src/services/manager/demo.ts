@@ -14,19 +14,25 @@ import { reglesSuivi } from '../../core/prestataire';
 import type { StatutEmploi, Vehicule } from '../../core/types';
 import { REPONSES_GEOPLATEFORME } from '../../data/geocodageDemo';
 import { PHOTO_DEMO_PREUVE } from '../../data/imagesDemo';
+import { CommandesDemo } from './demoCommandes';
 import {
   REGLAGES_DEFAUT,
   type ApiManager,
   type ArretAReplanifier,
   type Brouillon,
+  type CommandeAPlanifier,
+  type CommandeResume,
   type ConfigTelephonie,
   type DemandeTelephonie,
   type Depot,
   type DetailTournee,
   type Equipe,
+  type Expediteur,
+  type HistoriqueCommande,
   type LigneJournalAcces,
   type NouveauVehicule,
   type ReglagesSociete,
+  type ScanDepot,
   type SessionManager,
   validerReglages,
 } from './api';
@@ -118,8 +124,21 @@ export class ApiDemo implements ApiManager {
   private minuteur: ReturnType<typeof setInterval> | null = null;
   private session: SessionManager | null = null;
 
+  /** Commandes, colis et scans : statuts déduits des arrêts du monde (comme la base). */
+  private cmd: CommandesDemo;
+
   constructor(maintenantMs = Date.now()) {
     this.generer(maintenantMs);
+    this.cmd = new CommandesDemo(
+      () => this.monde,
+      (livreurId) => this.livreurs.find((l) => l.id === livreurId)?.prenom ?? null,
+      (tourneeId) => {
+        const e = this.evenements.find((x) => x.type === 'journee_debut' && x.tournee_id === tourneeId);
+        return e ? Date.parse(e.horodatage_appareil) : null;
+      },
+      (objet, detail) => this.tracer(objet, detail),
+    );
+    this.cmd.initialiser(maintenantMs, dateLocale(maintenantMs + 86_400_000));
   }
 
   // ---------------------------------------------------------------- monde initial
@@ -209,10 +228,12 @@ export class ApiDemo implements ApiManager {
       if (f.issue === 'livre') {
         this.evenement('livraison_ok', l, t.id, a.id, horloge + 13 * MIN, { preuve: 'photo', photo_id: id('photo') });
         a.statut = 'livre';
+        a.clotureA = iso(horloge + 13 * MIN);
       } else {
         this.evenement('livraison_echec', l, t.id, a.id, horloge + 14 * MIN, { motif: 'refuse', action_suivante: 'retour_depot', photo_id: null, note: 'Colis refusé, emballage ouvert' });
         a.statut = 'echec';
         a.motifEchec = 'refuse';
+        a.clotureA = iso(horloge + 14 * MIN);
       }
       pos = a.position;
       horloge += 15 * MIN;
@@ -309,9 +330,11 @@ export class ApiDemo implements ApiManager {
           this.evenement('livraison_echec', l, t.id, a.id, m, { motif: 'acces_impossible', action_suivante: 'nouveau_passage', photo_id: id('photo'), note: null });
           a.statut = 'echec';
           a.motifEchec = 'acces_impossible';
+          a.clotureA = iso(m);
         } else {
           this.evenement('livraison_ok', l, t.id, a.id, m, { preuve: 'photo', photo_id: id('photo') });
           a.statut = 'livre';
+          a.clotureA = iso(m);
         }
       }
     }
@@ -437,6 +460,7 @@ export class ApiDemo implements ApiManager {
     };
     cible.arrets.push(copie);
     a.replanifieVers = copie.id;
+    this.cmd.apresReplanification(a.id, copie.id);
     this.tracer('replanification', `Arrêt « ${a.adresse} » → ${cible.nom}`);
   }
 
@@ -479,6 +503,7 @@ export class ApiDemo implements ApiManager {
       })),
       sim: null,
     };
+    this.cmd.apresImport(t.arrets, b.arrets, b.date);
     this.monde.push(t);
     this.tracer('import_tournee', `${t.nom} : ${t.arrets.length} arrêts`);
     return t.id;
@@ -539,5 +564,41 @@ export class ApiDemo implements ApiManager {
 
   async journalAcces() {
     return [...this.journal];
+  }
+
+  // ------------------------------------------------------------------ commandes et colis
+  async chercherCommandes(texte: string): Promise<CommandeResume[]> {
+    return this.cmd.chercher(texte);
+  }
+
+  async historiqueCommande(commandeId: string): Promise<HistoriqueCommande> {
+    return this.cmd.historique(commandeId);
+  }
+
+  async commandesAPlanifier(): Promise<CommandeAPlanifier[]> {
+    return this.cmd.aPlanifier();
+  }
+
+  async scannerColis(code: string): Promise<ScanDepot> {
+    await new Promise((r) => setTimeout(r, 60));
+    return this.cmd.scanner(code);
+  }
+
+  async expediteurs(): Promise<Expediteur[]> {
+    return this.cmd.expediteurs.map((e) => ({ ...e }));
+  }
+
+  async creerExpediteur(nom: string) {
+    this.cmd.creerExpediteur(nom);
+  }
+
+  async creerCleApi(expediteurId: string): Promise<string> {
+    if (this.session?.role !== 'admin') throw new Error('réservé à l’administrateur');
+    return this.cmd.creerCleApi(expediteurId);
+  }
+
+  async revoquerCleApi(expediteurId: string) {
+    if (this.session?.role !== 'admin') throw new Error('réservé à l’administrateur');
+    this.cmd.revoquerCleApi(expediteurId);
   }
 }

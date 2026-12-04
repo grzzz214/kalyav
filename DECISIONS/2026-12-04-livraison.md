@@ -3,7 +3,7 @@
 Contexte : specs livreur et manager v0.1 (`livraison/docs/`).
 Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur aux questions ouvertes, puis MVP P0 côté manager.
 Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des sociétés clientes (F7 à F9),
-puis indépendants, usages du logiciel actuel et feu vert de publication (F10 à F12).
+puis indépendants, usages du logiciel actuel et feu vert de publication (F10 à F12) ; commandes, colis et scan (D27 à D31).
 
 ## Décidé par le fondateur
 
@@ -57,6 +57,12 @@ puis indépendants, usages du logiciel actuel et feu vert de publication (F10 à
 | D24 | SMS de relance raccourci (« Serez-vous présent ? ») | Avec un lien `github.io` de 53 caractères, l'ancien texte faisait 170 caractères, soit 2 SMS facturés ; le nouveau en fait 158 (1 SMS) | Garder le texte et payer double |
 | D25 | Mode prestataire : position envoyée seulement en route vers un client ; ni marqueur Live ni trajet pour le manager ; ni pause, ni alerte « non démarrée » ou « silence » ; positions effacées après 1 jour. **Appliqué par la base** (règles d'accès, refus des positions hors trajet), pas seulement par l'app | Arrêt Take Eat Easy (Cour de cassation, 2018) : géolocalisation en temps réel, décompte des kilomètres et sanctions ont suffi à requalifier des indépendants. Le client garde l'heure d'arrivée (calculée par le serveur). À valider par un avocat en droit social | Même suivi que les salariés |
 | D26 | Sans position (prestataire, téléphone hors réseau), les créneaux menacés se calculent depuis le dernier arrêt atteint | Partir du dépôt fabriquait de fausses alertes toute la journée | Calcul depuis le dépôt |
+| D27 | Le colis devient un objet à part entière : **expéditeurs, commandes, colis** (identité = code-barres de l'étiquette, unique par société) et **scans** (historique de chaque lecture). Statut des commandes et colis déduit des événements de livraison | Étape 2 du remplacement (F11) : savoir « où est le colis X », compter ses tentatives, rendre compte à l'expéditeur. Le téléphone ne lit pas ces tables : les codes attendus arrivent avec la tournée | Colis comme simple champ de l'arrêt (avant) |
+| D28 | **API de commandes** par expéditeur : clé `kx_…` créée par l'administrateur, montrée une fois, stockée hachée ; création idempotente par référence ; validation partagée (`_shared/commandes.ts`) ; logique dans des fonctions SQL réservées au serveur | Remplace l'entrée des commandes du logiciel actuel ; testable en SQL ; rien d'exploitable dans la base en cas de fuite | Clé en clair, logique dans la fonction Deno |
+| D29 | Scan au **chargement** (après la prise de poste) et à la **remise** (preuve « scan » : chaque colis scanné remplace la photo) ; caméra `expo-camera` (SDK 57), saisie du code imprimé en secours ; « Partir sans N colis » possible, signalé au manager | Usage déclaré du logiciel actuel (« scan étiquette ») ; un colis du mauvais arrêt est signalé à la voix | Scan obligatoire sans échappatoire (bloquerait une tournée pour une étiquette abîmée) |
+| D30 | Réception et retour au dépôt par **douchette** sur la console : le champ garde le focus, les lectures sont traitées dans une file (rafales) | Une douchette se comporte comme un clavier : aucun matériel ni pilote à gérer | Application dédiée au dépôt |
+| D31 | Un arrêt replanifié emporte sa commande (même identité de colis) ; la recherche couvre référence, code-barres, destinataire et adresse | Historique complet par commande : tentatives et lectures d'étiquettes | — |
+| D32 | **Correctif** (phase 2) : un arrêt replanifié garde la **durée** de son créneau (fin = nouveau début + durée) | Un créneau passant minuit (23 h → 1 h) donnait une fin avant le début : la base refusait la replanification. Trouvé par un test lancé après 21 h ; test déterministe ajouté | — |
 
 ## Questions ouvertes
 
@@ -71,3 +77,7 @@ domaine (F7), délai d'effacement (F8), logiciel existant (F9, F11), indépendan
    La page de suivi affiche déjà le lien « Vos données personnelles » : n'en garder qu'un diviserait par deux le coût
    du SMS le plus fréquent. À valider par un juriste (information RGPD dès le premier contact).
 4. **Mode prestataire** : relecture par un avocat en droit social (D25), et mention dans les conditions d'utilisation.
+5. **Durée de conservation des commandes** (nom et adresse du destinataire) : à fixer avec un juriste ; aujourd'hui sans purge
+   (le numéro de téléphone, lui, est effacé après 30 jours).
+6. **Étiquettes** : les expéditeurs impriment-ils déjà leurs étiquettes (codes-barres scannables), ou faut-il que Kalyav en
+   génère ? Le MVP lit les étiquettes existantes.

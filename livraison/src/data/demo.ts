@@ -55,7 +55,8 @@ const MODELES: Modele[] = [
   { adresse: '22 rue Gambetta', lat: 47.2213, lon: -1.5401, client: 'M. Petit', attributs: ['chien', 'paiement'], acces: { consigne: 'Chien dans le jardin, appeler depuis le portail' }, creneauH: [0.5, 3] },
   { adresse: '18 rue du Coudray', lat: 47.2251, lon: -1.5459, client: 'Mme Garcia', attributs: ['signature'], preuve: 'signature', acces: { digicode: '1907', etage: 2, ascenseur: false }, creneauH: [1, 4] },
   { adresse: '9 allée Baco', lat: 47.2141, lon: -1.5468, client: 'M. Bernard', attributs: [], smsSeulement: true, acces: { etage: 5, ascenseur: true, interphone: 'BERNARD' }, creneauH: [1, 4] },
-  { adresse: '2 quai de la Fosse', lat: 47.2107, lon: -1.5658, client: 'Boutique Fosse', attributs: ['fragile', 'lourd'], colis: 2, poidsKg: 26, creneauH: [1.5, 4.5] },
+  // Preuve « scan » : chaque colis scanné à la remise (démo de la preuve par étiquette).
+  { adresse: '2 quai de la Fosse', lat: 47.2107, lon: -1.5658, client: 'Boutique Fosse', attributs: ['fragile', 'lourd'], colis: 2, poidsKg: 26, preuve: 'scan', creneauH: [1.5, 4.5] },
   { adresse: '15 boulevard Guist’hau', lat: 47.2166, lon: -1.5683, client: 'Mme Moreau', attributs: ['digicode'], acces: { digicode: 'A2580', consigne: 'Laisser au gardien si absente' }, creneauH: [2, 5] },
 ];
 

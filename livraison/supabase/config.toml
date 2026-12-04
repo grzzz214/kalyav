@@ -1,7 +1,7 @@
 # Configuration des fonctions serveur (Supabase CLI).
 # Ces fonctions sont appelées sans session utilisateur ; chacune vérifie elle-même
 # son appelant : secret partagé (orchestrateur), signature HMAC (télécom),
-# lien non devinable (suivi), code à usage unique (activation).
+# lien non devinable (suivi), code à usage unique (activation), clé d'API hachée (commandes).
 
 [functions.orchestrateur]
 verify_jwt = false
@@ -13,4 +13,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.activation]
+verify_jwt = false
+
+[functions.commandes]
 verify_jwt = false

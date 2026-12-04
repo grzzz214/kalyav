@@ -3,7 +3,15 @@
 4 déc. 2026. Décision du fondateur (F9) : les sociétés clientes ont déjà un logiciel ; **l'objectif est de le remplacer**.
 Statuts : FAIT (vérifié dans le dépôt), HYPOTHÈSE (à confirmer), PROPOSITION (à valider).
 
-## Réponse courte : le modèle n'est pas encore prêt
+## Avancement (4 déc. 2026, soir)
+
+Le fondateur a précisé l'usage du logiciel actuel : **livraison, commandes et scan des étiquettes** (F11). L'étape 2
+est en grande partie faite : expéditeurs, commandes, colis identifiés et leur historique (D27), API de commandes (D28),
+scan au chargement et à la remise (D29), réception au dépôt par douchette (D30), recherche (D31).
+Reste pour couper l'ancien logiciel : notifications aux expéditeurs (webhooks), exports et facturation, reprise des
+données, enlèvements et retours, éventuelle génération d'étiquettes. Et d'abord : le pilote en parallèle (étape 1).
+
+## Réponse courte (avant ces travaux) : le modèle n'était pas encore prêt
 
 Ce qui est construit couvre **la journée de livraison** de bout en bout : préparer, livrer, suivre, mesurer.
 Un logiciel d'exploitation de société de livraison fait en plus, en général (HYPOTHÈSE, à confirmer avec le nom

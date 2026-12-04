@@ -12,6 +12,7 @@ import * as Crypto from 'expo-crypto';
 import type { ActionSuivante, DonneesParType, MotifEchec, TypeEvenement } from '../../supabase/functions/_shared/contract';
 import { avancer, estArrive, etatConduiteInitial, precisionAcceptable, tic, type EchantillonGps } from '../core/conduite';
 import { creerEvenement, type ContexteEmission } from '../core/evenements';
+import { codesArret, etatChargement, lireChargement, lireRemise, type LectureChargement, type LectureRemise } from '../core/colis';
 import { fusionnerTournee, resumeFusion } from '../core/fusion';
 import { estIndependant, positionAEnvoyer } from '../core/prestataire';
 import { cumulerDistance, statsJourneeVides } from '../core/recap';
@@ -155,7 +156,7 @@ export function routeAccueil(): string {
   if (!s.infoRgpdVue) return '/information';
   switch (s.journee) {
     case 'en_cours':
-      return '/tournee';
+      return routeJourneeEnCours();
     case 'en_pause':
       return '/pause';
     case 'terminee':
@@ -226,6 +227,9 @@ export async function demarrerJournee(): Promise<'ok' | 'gps_refuse'> {
     conduite: etatConduiteInitial(),
     invite: null,
     avis: null,
+    colisCharges: [],
+    colisRemis: [],
+    chargementTermine: false,
   });
   let resultat: 'ok' | 'gps_refuse' = 'ok';
   if (s.modeDonnees !== 'demo') {
@@ -235,9 +239,30 @@ export async function demarrerJournee(): Promise<'ok' | 'gps_refuse'> {
     set({ dernierePosition: s.tournee.depot.position });
   }
   const p = progression(s.tournee.arrets);
-  annoncer(`Bonne tournée ${s.livreur.prenom}. ${p.restants} arrêts.`);
-  router.replace('/tournee');
+  // Colis étiquetés : on les scanne au chargement avant de partir (logiciel actuel des sociétés : F11).
+  const aCharger = etatChargement(s.tournee.arrets, []).attendus;
+  annoncer(aCharger ? `Bonne tournée ${s.livreur.prenom}. ${aCharger} colis à charger.` : `Bonne tournée ${s.livreur.prenom}. ${p.restants} arrêts.`);
+  router.replace(routeJourneeEnCours() as never);
   return resultat;
+}
+
+/**
+ * Où va un livreur dont la journée est en cours : le chargement tant qu'il reste des colis à scanner
+ * et qu'aucun arrêt n'est commencé, sinon la tournée. Seule source de cette décision (prise de poste,
+ * redémarrage de l'app, démarrage de la journée).
+ */
+export function routeJourneeEnCours(): string {
+  const t = get().tournee;
+  if (!t) return '/tournee';
+  const c = etatChargement(t.arrets, get().colisCharges);
+  const rienCommence = t.arrets.every((a) => a.statut === 'a_faire');
+  return !get().chargementTermine && c.attendus > 0 && c.manquants.length > 0 && rienCommence ? '/scan?mode=chargement' : '/tournee';
+}
+
+/** Fin du chargement, complet ou non (« Partir sans N colis ») : on part en tournée. */
+export function terminerChargement() {
+  set({ chargementTermine: true });
+  router.replace('/tournee');
 }
 
 export async function pause() {
@@ -284,7 +309,7 @@ export async function finirJournee() {
 
 /** Lendemain : on repart de la prise de poste (code à 4 chiffres redemandé). */
 export function nouvelleJournee() {
-  set({ journee: 'hors_journee', tournee: null, session: null, supportConfirmeLe: null, stats: statsJourneeVides() });
+  set({ journee: 'hors_journee', tournee: null, session: null, supportConfirmeLe: null, stats: statsJourneeVides(), colisCharges: [], colisRemis: [], chargementTermine: false });
   router.replace('/connexion');
 }
 
@@ -424,6 +449,67 @@ async function validerLivraisonSansVerrou(arretId: string, preuve: Preuve) {
   set({ tournee: { ...t, arrets }, celebration: s.celebration + 1 });
   retour.succes();
   annonceApresCloture(arrets, 'Livré.');
+}
+
+/** Preuve « scan » : tous les colis de l'arrêt scannés à la remise, sans photo. */
+export function validerLivraisonParScan(arretId: string): Promise<void> {
+  return unSeulALaFois(`arret:${arretId}`, async () => {
+    const s = get();
+    const t = s.tournee;
+    const a = t?.arrets.find((x) => x.id === arretId);
+    if (!t || !a || !peut(a, 'livrer')) return;
+    const arrets = livrer(t.arrets, a.id, isoLocal(new Date()));
+    await emettre('livraison_ok', a.id, { preuve: 'scan', photo_id: null });
+    set({ tournee: { ...t, arrets }, celebration: s.celebration + 1 });
+    retour.succes();
+    annonceApresCloture(arrets, 'Livré.');
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Étiquettes : chargement et remise (chaque lecture remonte au serveur, même un code inconnu)
+// ---------------------------------------------------------------------------
+
+export function scannerChargement(brut: string): LectureChargement | null {
+  const s = get();
+  if (!s.tournee) return null;
+  const r = lireChargement(brut, s.tournee.arrets, s.colisCharges);
+  if (!r.code) return null;
+  if (r.type === 'charge') {
+    set({ colisCharges: [...s.colisCharges, r.code] });
+    retour.succes();
+    if (r.restants === 0) annoncer('Chargement complet.');
+  } else if (r.type === 'inconnu') {
+    retour.alerte();
+    annoncer('Colis inconnu dans cette tournée.');
+  } else {
+    retour.selection();
+  }
+  if (r.type !== 'deja') void emettre('colis_scanne', null, { code: r.code, etape: 'chargement' }).catch(() => undefined);
+  return r;
+}
+
+export function scannerRemise(arretId: string, brut: string): LectureRemise | null {
+  const s = get();
+  const a = s.tournee?.arrets.find((x) => x.id === arretId);
+  if (!s.tournee || !a) return null;
+  const r = lireRemise(brut, a, s.tournee.arrets, s.colisRemis);
+  if (!r.code) return null;
+  if (r.type === 'remis') {
+    set({ colisRemis: [...s.colisRemis, r.code] });
+    retour.succes();
+    if (r.restants === 0 && codesArret(a).length > 1) annoncer('Tous les colis sont scannés.');
+  } else if (r.type === 'autre_arret') {
+    retour.alerte();
+    annoncer(`Attention : ce colis est pour l’arrêt ${r.ordre}.`, { prioritaire: true });
+  } else if (r.type === 'inconnu') {
+    retour.alerte();
+    annoncer('Colis inconnu.');
+  } else {
+    retour.selection();
+  }
+  if (r.type !== 'deja') void emettre('colis_scanne', a.id, { code: r.code, etape: 'livraison' }).catch(() => undefined);
+  return r;
 }
 
 export function validerEchec(arretId: string, motif: MotifEchec, actionSuivante: ActionSuivante, preuve: Preuve | null, note: string | null): Promise<void> {

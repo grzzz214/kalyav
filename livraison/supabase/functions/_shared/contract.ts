@@ -25,6 +25,7 @@ export const TYPES_EVENEMENT = [
   'livraison_echec',
   'arret_reporte',
   'arret_mis_en_attente',
+  'colis_scanne',
   'tournee_modifiee',
   'signalement',
   'incident',
@@ -44,6 +45,7 @@ export const TYPES_EMIS_PAR_LIVREUR = [
   'livraison_echec',
   'arret_reporte',
   'arret_mis_en_attente',
+  'colis_scanne',
   'signalement',
   'incident',
 ] as const satisfies readonly TypeEvenement[];
@@ -102,6 +104,11 @@ export interface PositionEvenement {
 
 type Vide = Record<string, never>;
 
+export const ETAPES_SCAN_LIVREUR = ['chargement', 'livraison'] as const;
+export type EtapeScanLivreur = (typeof ETAPES_SCAN_LIVREUR)[number];
+/** Code-barres d'étiquette : 1 à 64 caractères imprimables, sans espace. */
+export const CODE_BARRES = /^[\x21-\x7E]{1,64}$/;
+
 export interface DonneesParType {
   journee_debut: { vehicule_id: string };
   pause: Vide;
@@ -119,6 +126,8 @@ export interface DonneesParType {
   arret_reporte: { motif: 'client_absent_annonce' };
   /** DÉCIDÉ (4 déc.) : le livreur change l'ordre ; l'arrêt en cours repasse « à faire » (plus d'appel à ce client). */
   arret_mis_en_attente: { raison: 'changement_ordre' };
+  /** Étiquette scannée par le livreur : au chargement du véhicule, ou à la remise au client (arret_id requis). */
+  colis_scanne: { code: string; etape: EtapeScanLivreur };
   /** Le manager a modifié la tournée publiée : l'app la recharge et l'annonce à la voix. */
   tournee_modifiee: { ajoutes: string[]; retires: string[]; modifies: string[] };
   signalement: { categorie: CategorieSignalement };
@@ -205,6 +214,10 @@ function erreursDonnees(type: TypeEvenement, d: Record<string, unknown>): string
     case 'arret_mis_en_attente':
       exiger(d.raison === 'changement_ordre', 'raison invalide');
       break;
+    case 'colis_scanne':
+      exiger(typeof d.code === 'string' && CODE_BARRES.test(d.code), 'code invalide (1 à 64 caractères imprimables)');
+      exiger(contient(ETAPES_SCAN_LIVREUR, d.etape), 'etape invalide');
+      break;
     case 'tournee_modifiee':
       for (const cle of ['ajoutes', 'retires', 'modifies'] as const) {
         const v = d[cle];
@@ -250,6 +263,9 @@ export function validerEvenement(brut: unknown): string[] {
   }
   if (TYPES_AVEC_ARRET.includes(type) && !(typeof ev.arret_id === 'string' && ev.arret_id.length > 0)) e.push('arret_id requis');
   if (type === 'tournee_modifiee' && !(typeof ev.tournee_id === 'string' && ev.tournee_id.length > 0)) e.push('tournee_id requis');
+  if (type === 'colis_scanne' && (ev.donnees as Record<string, unknown> | null)?.etape === 'livraison' && !(typeof ev.arret_id === 'string' && ev.arret_id.length > 0)) {
+    e.push('arret_id requis pour un scan à la livraison');
+  }
 
   const pos = ev.position as Record<string, unknown> | null | undefined;
   if (pos !== null && pos !== undefined) {

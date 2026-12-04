@@ -63,3 +63,28 @@ describe('import CSV des colis', () => {
     expect(normaliserTelephone('12')).toBeNull();
   });
 });
+
+describe('import : expéditeur, commande et étiquettes', () => {
+  it('lit expéditeur, référence de commande et plusieurs codes-barres par ligne', () => {
+    const csv = [
+      'client;adresse;ville;creneau_debut;creneau_fin;expediteur;numero_commande;code_barres',
+      'Mme Leroy;12 rue Crébillon;Nantes;9h;12h;Boutique Nantaise;CMD-77;kx-1|KX-2',
+    ].join('\n');
+    const r = importerCsv(csv, '2026-12-05');
+    expect(r.problemes.filter((p) => p.bloquant)).toEqual([]);
+    expect(r.lignes[0]).toMatchObject({ expediteur: 'Boutique Nantaise', commande: 'CMD-77', codesBarres: ['KX-1', 'KX-2'] });
+  });
+
+  it('sans colonne dédiée, la référence du colis sert de code-barres (fichiers actuels inchangés)', () => {
+    const r = importerCsv(MODELE_CSV, '2026-12-05');
+    expect(r.lignes[0]?.codesBarres).toEqual(['KX-4810']);
+    expect(r.lignes[0]?.expediteur).toBeNull();
+  });
+
+  it('refuse une ligne dont une étiquette est illisible', () => {
+    const csv = ['client;adresse;ville;creneau_debut;creneau_fin;code_barres', 'Mme Leroy;12 rue Crébillon;Nantes;9h;12h;KX-1|Ä€'].join('\n');
+    const r = importerCsv(csv, '2026-12-05');
+    expect(r.lignes).toHaveLength(0);
+    expect(r.problemes.map((p) => p.message).join()).toMatch(/illisible/);
+  });
+});

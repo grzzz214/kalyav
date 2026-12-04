@@ -18,6 +18,7 @@ import {
   OctagonX,
   PackageX,
   RefreshCw,
+  ScanBarcode,
   Store,
   TriangleAlert,
   UserX,
@@ -27,7 +28,8 @@ import {
 import type { ActionSuivante, MotifEchec } from '../../../supabase/functions/_shared/contract';
 import { PHOTO_DEMO_LIVREUR } from '../../data/imagesDemo';
 import { useStore } from '../../data/store';
-import { resumeAcces, validerEchec, validerLivraison } from '../../services/controleur';
+import { codesArret, remiseComplete } from '../../core/colis';
+import { resumeAcces, validerEchec, validerLivraison, validerLivraisonParScan } from '../../services/controleur';
 import { nouvelId } from '../../services/id';
 import { PermissionCameraRefusee, preparerPreuve, prendrePhoto, type Preuve } from '../../services/photos';
 import { BoutonRond, Carte, Ecran, GrosBouton, Ligne, Texte, Tuile } from '../../ui/composants/base';
@@ -59,6 +61,7 @@ export default function Livraison() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const a = useStore((s) => s.tournee?.arrets.find((x) => x.id === id));
   const demo = useStore((s) => s.modeDonnees === 'demo');
+  const remis = useStore((s) => s.colisRemis);
   const [etape, setEtape] = useState<Etape>('choix');
   const [photo, setPhoto] = useState<string | null>(null);
   const [motif, setMotif] = useState<MotifEchec | null>(null);
@@ -154,20 +157,55 @@ export default function Livraison() {
 
   if (etape === 'choix') {
     const acces = resumeAcces(a);
+    const codes = codesArret(a);
+    const scannes = codes.filter((c) => remis.includes(c)).length;
+    const parScan = a.preuveExigee === 'scan';
+    const scanner = () => router.push(`/scan?mode=remise&arret=${a.id}` as never);
+    const livre = () => {
+      if (!parScan) return setEtape('photo');
+      // Preuve « scan » : chaque colis de l'arrêt scanné à la remise remplace la photo.
+      if (!remiseComplete(a, remis)) return scanner();
+      setOccupe(true);
+      void validerLivraisonParScan(a.id)
+        .then(retourTournee)
+        .catch(() => setErreur('Enregistrement impossible, réessayez.'))
+        .finally(() => setOccupe(false));
+    };
     return (
       <Ecran defiler={false}>
         {entete}
         {acces ? <Texte couleur={t.texteDoux}>{acces.charAt(0).toUpperCase() + acces.slice(1)}.</Texte> : null}
-        {a.preuveExigee !== 'photo' ? (
+        {a.preuveExigee === 'signature' || a.preuveExigee === 'code' ? (
           <Carte style={{ borderColor: t.attention }}>
-            <Texte v="corpsFort">Preuve demandée : {a.preuveExigee === 'signature' ? 'signature' : a.preuveExigee === 'code' ? 'code à 4 chiffres' : 'scan'}</Texte>
+            <Texte v="corpsFort">Preuve demandée : {a.preuveExigee === 'signature' ? 'signature' : 'code à 4 chiffres'}</Texte>
             <Texte v="petit" couleur={t.texteDoux}>
               Disponible en V2. Prenez une photo : elle sera marquée « preuve incomplète » pour le manager.
             </Texte>
           </Carte>
         ) : null}
+        {codes.length ? (
+          <Carte onPress={scanner} style={parScan && scannes < codes.length ? { borderColor: t.attention } : undefined}>
+            <Ligne>
+              <ScanBarcode color={scannes === codes.length ? t.ok : t.texte} size={24} />
+              <Texte v="corpsFort" style={{ flex: 1 }}>
+                Colis : {scannes} / {codes.length} scanné{codes.length > 1 ? 's' : ''}
+              </Texte>
+            </Ligne>
+            <Texte v="petit" couleur={t.texteDoux}>
+              {parScan ? 'Preuve demandée : scanner chaque colis remis.' : 'Scannez les colis remis : le manager sait lesquels sont partis.'} Touchez pour scanner.
+            </Texte>
+          </Carte>
+        ) : null}
+        {messageErreur}
         <View style={{ flex: 1, justifyContent: 'flex-end', gap: espace.m }}>
-          <GrosBouton libelle="Livré" icone={CircleCheck} variante="ok" taille="geant" onPress={() => setEtape('photo')} />
+          <GrosBouton
+            libelle={parScan && scannes < codes.length ? 'Livré · scanner les colis' : 'Livré'}
+            icone={CircleCheck}
+            variante="ok"
+            taille="geant"
+            desactive={occupe}
+            onPress={livre}
+          />
           <GrosBouton libelle="Problème" icone={OctagonX} variante="alerte" taille="geant" onPress={() => setEtape('motif')} />
         </View>
       </Ecran>

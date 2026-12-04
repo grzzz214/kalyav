@@ -89,6 +89,10 @@ export interface ArretBrouillon {
   colis: ArretSuivi['colis'];
   preuveExigee: ArretSuivi['preuveExigee'];
   heurePrevue: string | null;
+  /** Commande reçue par l'API que cet arrêt va livrer (sinon : nouvelle commande créée par l'import). */
+  commandeId: string | null;
+  expediteur: string | null;
+  commande: string | null;
 }
 
 export interface Brouillon {
@@ -113,6 +117,68 @@ export interface NouveauVehicule {
   ptacKg: number;
   longueurM: number;
   appNavigation: AppNavigation;
+}
+
+// ---------------------------------------------------------------------- commandes et colis
+export type StatutCommande = 'a_planifier' | 'planifiee' | 'livree' | 'en_echec' | 'annulee';
+export type StatutColis = 'annonce' | 'au_depot' | 'charge' | 'livre' | 'echec';
+export type EtapeScan = 'reception' | 'chargement' | 'livraison' | 'retour';
+
+export interface CommandeResume {
+  id: string;
+  reference: string;
+  expediteur: string | null;
+  destinataire: string;
+  adresse: string;
+  statut: StatutCommande;
+  source: 'import' | 'api';
+  /** Date de la tournée, sinon date souhaitée. */
+  date: string | null;
+  tournee: string | null;
+  colis: { code: string; statut: StatutColis }[];
+}
+
+export interface HistoriqueCommande {
+  scans: { le: string; code: string; etape: EtapeScan; resultat: 'ok' | 'inconnu' | 'deja_fait' | 'hors_tournee'; livreur: string | null }[];
+  tentatives: { arretId: string; date: string; tournee: string | null; statut: string; motifEchec: string | null; livreLe: string | null }[];
+}
+
+/** Résultat d'une lecture d'étiquette au dépôt (douchette). */
+export interface ScanDepot {
+  resultat: 'ok' | 'inconnu' | 'deja_fait';
+  etape: 'reception' | 'retour';
+  code: string;
+  statut: StatutColis | null;
+  reference: string | null;
+  destinataire: string | null;
+  adresse: string | null;
+  expediteur: string | null;
+}
+
+export interface Expediteur {
+  id: string;
+  nom: string;
+  /** Début de la clé d'API (« kx_1a2b3c4d »), pour la reconnaître ; jamais la clé entière. */
+  cleApiDebut: string | null;
+  cleApiCreeeLe: string | null;
+}
+
+/** Commande reçue par l'API, pas encore dans une tournée. */
+export interface CommandeAPlanifier {
+  id: string;
+  reference: string;
+  expediteur: string | null;
+  destinataire: string;
+  adresse: string;
+  codePostal: string;
+  ville: string;
+  dateSouhaitee: string | null;
+  heureDebut: string | null;
+  heureFin: string | null;
+  consignes: string | null;
+  attributs: string[];
+  codesBarres: string[];
+  poidsKg: number | null;
 }
 
 export interface ApiManager {
@@ -144,6 +210,18 @@ export interface ApiManager {
   journalAcces(): Promise<LigneJournalAcces[]>;
   /** Démo : notifie à chaque pas de simulation. Supabase : rien (interrogation périodique). */
   abonner(rappel: () => void): () => void;
+
+  /** Par référence, code-barres, destinataire ou adresse (50 au plus). */
+  chercherCommandes(texte: string): Promise<CommandeResume[]>;
+  historiqueCommande(commandeId: string): Promise<HistoriqueCommande>;
+  commandesAPlanifier(): Promise<CommandeAPlanifier[]>;
+  /** Douchette du dépôt : réception d'un colis annoncé, ou retour d'un colis non livré. */
+  scannerColis(code: string): Promise<ScanDepot>;
+  expediteurs(): Promise<Expediteur[]>;
+  creerExpediteur(nom: string): Promise<void>;
+  /** Clé montrée une seule fois ; l'administrateur seul. */
+  creerCleApi(expediteurId: string): Promise<string>;
+  revoquerCleApi(expediteurId: string): Promise<void>;
 }
 
 export const REGLAGES_DEFAUT: ReglagesSociete = {

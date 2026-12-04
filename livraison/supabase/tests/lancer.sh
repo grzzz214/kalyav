@@ -12,3 +12,4 @@ psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/rls.sql
 psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/phase2.sql
 psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/manager.sql
 psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/prestataires.sql
+psql -v ON_ERROR_STOP=1 -q -d "$BASE" -f tests/commandes.sql

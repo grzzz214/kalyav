@@ -68,6 +68,11 @@ export interface EtatStore {
   journal: LigneJournal[];
   reglages: Reglages;
   celebration: number;
+  /** Étiquettes scannées aujourd'hui : chargées dans le véhicule, puis remises au client. */
+  colisCharges: string[];
+  colisRemis: string[];
+  /** Le livreur a quitté l'écran de chargement (complet ou non) : on ne l'y renvoie plus. */
+  chargementTermine: boolean;
 }
 
 export const etatInitial = (): Omit<EtatStore, 'hydrate'> => ({
@@ -92,6 +97,9 @@ export const etatInitial = (): Omit<EtatStore, 'hydrate'> => ({
   photosEnAttente: 0,
   reseauDisponible: true,
   coupureSimulee: false,
+  colisCharges: [],
+  colisRemis: [],
+  chargementTermine: false,
   derniereSynchroMs: null,
   journal: [],
   reglages: { theme: 'auto', voix: true },
@@ -122,6 +130,9 @@ export const useStore = create<EtatStore>()(
       dernierePosition: s.dernierePosition,
       derniereAnnonce: s.derniereAnnonce,
       coupureSimulee: s.coupureSimulee,
+      colisCharges: s.colisCharges,
+      colisRemis: s.colisRemis,
+      chargementTermine: s.chargementTermine,
       derniereSynchroMs: s.derniereSynchroMs,
       journal: s.journal.slice(-60),
       reglages: s.reglages,

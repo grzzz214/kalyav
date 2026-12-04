@@ -7,7 +7,7 @@ import { Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as FichierExpo } from 'expo-file-system';
-import { dateLocale, heureSociete, localVersMs } from '../../core/manager/fuseau';
+import { dateLocale, heureSociete, localVersIso, localVersMs } from '../../core/manager/fuseau';
 import { GeocodeurGeoplateforme, geocoderTout, type ResultatGeocodage } from '../../core/manager/geocodage';
 import { importerCsv, type LigneImport, type ResultatImport } from '../../core/manager/importCsv';
 import { ordonner, repartir, simuler } from '../../core/manager/optimisation';
@@ -16,12 +16,12 @@ import { formaterDistance } from '../../core/geo';
 import type { AttributColis, Coord } from '../../core/types';
 import { GeocodeurDemo } from '../../data/geocodageDemo';
 import { apiManager, useManager } from '../../services/manager';
-import type { ArretBrouillon } from '../../services/manager/api';
+import type { ArretBrouillon, CommandeAPlanifier } from '../../services/manager/api';
 import { Texte } from '../../ui/composants/base';
 import { Coque } from '../../ui/manager/Coque';
 import { Bouton, Champ, Choix, Erreur, Etiquette, Panneau } from '../../ui/manager/elements';
 import { useDonnees } from '../../ui/manager/useDonnees';
-import { ArrowDown, ArrowUp, Check, FileSpreadsheet, ListChecks, MapPinOff, Send, Upload } from '../../ui/icones';
+import { ArrowDown, ArrowUp, Check, FileSpreadsheet, ListChecks, MapPinOff, PackageSearch, Send, Upload } from '../../ui/icones';
 import { espace, rayon } from '../../ui/theme';
 import { useTheme } from '../../ui/useTheme';
 
@@ -71,6 +71,7 @@ const EXEMPLE = [
 
 const sansCodePostal = (libelle: string) => libelle.replace(/\s+\d{5}\s.*$/, '');
 const chargerEquipe = () => apiManager().equipe();
+const chargerCommandesApi = () => apiManager().commandesAPlanifier();
 
 export default function Preparation() {
   const t = useTheme();
@@ -112,6 +113,44 @@ export default function Preparation() {
     setErreur(null);
     const r = importerCsv(texte, date, fuseau);
     setLecture(r);
+  };
+
+  // Commandes reçues par l'API : mêmes étapes que les lignes du fichier (adresses, ordre, publication).
+  const commandesApi = useDonnees(chargerCommandesApi, 60_000);
+  const [apiAjoutees, setApiAjoutees] = useState(false);
+  const versLigne = (c: CommandeAPlanifier, i: number): LigneImport => ({
+    numeroLigne: 10_000 + i,
+    client: c.destinataire,
+    adresse: c.adresse,
+    codePostal: c.codePostal,
+    ville: c.ville,
+    // Le numéro du destinataire reste dans la commande, côté serveur : jamais affiché ici.
+    telephone: null,
+    creneauDebut: localVersIso(date, c.heureDebut ?? '08:00', fuseau),
+    creneauFin: localVersIso(date, c.heureFin ?? '18:00', fuseau),
+    poidsKg: c.poidsKg,
+    colis: Math.max(1, c.codesBarres.length),
+    signature: c.attributs.includes('signature'),
+    paiement: c.attributs.includes('paiement'),
+    smsSeulement: false,
+    consigne: c.consignes,
+    digicode: null,
+    etage: null,
+    reference: null,
+    expediteur: c.expediteur,
+    commande: c.reference,
+    codesBarres: c.codesBarres,
+    commandeId: c.id,
+    attributs: c.attributs.filter((a) => a !== 'signature' && a !== 'paiement'),
+  });
+  const ajouterCommandesApi = () => {
+    const api = (commandesApi.donnees ?? []).filter((c) => !c.dateSouhaitee || c.dateSouhaitee === date);
+    setLecture((l) => ({
+      lignes: [...(l?.lignes ?? []), ...api.map(versLigne)],
+      problemes: l?.problemes ?? [],
+      colonnesIgnorees: l?.colonnesIgnorees ?? [],
+    }));
+    setApiAjoutees(true);
   };
 
   // ------------------------------------------------------------ 2. adresses
@@ -171,6 +210,7 @@ export default function Preparation() {
       if (l.paiement) attributs.push('paiement');
       if (l.digicode) attributs.push('digicode');
       if ((l.poidsKg ?? 0) >= 25) attributs.push('lourd');
+      for (const x of l.attributs ?? []) if (!attributs.includes(x as AttributColis)) attributs.push(x as AttributColis);
       const heure = sim?.heures.get(pt.id);
       return {
         ordre: i + 1,
@@ -185,9 +225,12 @@ export default function Preparation() {
         smsSeulement: l.smsSeulement,
         attributs,
         acces: { ...(l.digicode ? { digicode: l.digicode } : {}), ...(l.etage !== null ? { etage: l.etage } : {}), ...(l.consigne ? { consigne: l.consigne } : {}) },
-        colis: { nombre: l.colis, poidsKg: l.poidsKg, references: l.reference ? [l.reference] : [] },
+        colis: { nombre: Math.max(l.colis, l.codesBarres.length), poidsKg: l.poidsKg, references: l.codesBarres },
         preuveExigee: l.signature ? 'signature' : 'photo',
         heurePrevue: heure ? new Date(heure).toISOString() : null,
+        commandeId: l.commandeId ?? null,
+        expediteur: l.expediteur,
+        commande: l.commande,
       };
     });
   };
@@ -251,6 +294,29 @@ export default function Preparation() {
             {apiManager().mode === 'demo' ? <Bouton libelle="Insérer l’exemple" icone={FileSpreadsheet} variante="contour" onPress={() => { setTexte(EXEMPLE); setLecture(null); }} /> : null}
             <Bouton libelle="Lire le fichier" icone={ListChecks} variante="accent" desactive={!texte.trim()} onPress={lire} />
           </View>
+          {(() => {
+            const api = (commandesApi.donnees ?? []).filter((c) => !c.dateSouhaitee || c.dateSouhaitee === date);
+            return (
+              <View style={{ gap: espace.xs, borderTopWidth: 1, borderTopColor: t.bordure, paddingTop: espace.s }}>
+                <Texte v="corpsFort">Commandes reçues par l’API : {api.length} à planifier pour ce jour</Texte>
+                {api.length ? (
+                  <Texte v="petit" couleur={t.texteDoux}>
+                    {api.slice(0, 6).map((c) => `${c.reference} (${c.expediteur ?? 'sans expéditeur'})`).join(' · ')}
+                    {api.length > 6 ? ' …' : ''}
+                  </Texte>
+                ) : null}
+                <View style={{ flexDirection: 'row' }}>
+                  <Bouton
+                    libelle={apiAjoutees ? 'Commandes ajoutées' : `Ajouter ${api.length} commande${api.length > 1 ? 's' : ''} de l’API`}
+                    icone={PackageSearch}
+                    variante="contour"
+                    desactive={api.length === 0 || apiAjoutees}
+                    onPress={ajouterCommandesApi}
+                  />
+                </View>
+              </View>
+            );
+          })()}
           {lecture ? (
             <View style={{ gap: espace.s }}>
               <Texte v="corpsFort">

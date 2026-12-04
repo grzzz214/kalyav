@@ -140,6 +140,11 @@ export class TransportDemo implements Transport {
       case 'livraison_ok':
         maj('livre');
         break;
+      case 'colis_scanne': {
+        const d = ev.donnees as DonneesParType['colis_scanne'];
+        journaliser('serveur', `Étiquette ${d.code} : ${d.etape === 'chargement' ? 'chargée dans le véhicule' : 'remise au client'}`);
+        break;
+      }
       case 'livraison_echec':
         maj('echec');
         break;

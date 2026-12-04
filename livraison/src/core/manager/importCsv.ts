@@ -3,6 +3,7 @@
  * enregistré en CSV. Champs minimum : nom, adresse, téléphone, créneau, poids,
  * signature requise, paiement à la livraison, consignes d'accès.
  */
+import { codeValide, normaliserCode, normaliserTelephone } from '../../../supabase/functions/_shared/commandes';
 import { localVersIso } from './fuseau';
 
 export interface LigneImport {
@@ -23,6 +24,14 @@ export interface LigneImport {
   digicode: string | null;
   etage: number | null;
   reference: string | null;
+  /** Expéditeur (client de la société) et référence de sa commande, si le fichier les donne. */
+  expediteur: string | null;
+  commande: string | null;
+  /** Codes-barres des étiquettes (colonne dédiée, sinon la référence du colis). */
+  codesBarres: string[];
+  /** Commande déjà reçue par l'API (pas une ligne de fichier), et ses attributs (fragile…). */
+  commandeId?: string;
+  attributs?: string[];
 }
 
 export interface Probleme {
@@ -37,7 +46,7 @@ export interface ResultatImport {
   colonnesIgnorees: string[];
 }
 
-type Champ = Exclude<keyof LigneImport, 'numeroLigne'>;
+type Champ = Exclude<keyof LigneImport, 'numeroLigne' | 'commandeId' | 'attributs'>;
 
 const SYNONYMES: Record<Champ, string[]> = {
   client: ['client', 'nom', 'destinataire', 'nom_client', 'nom_destinataire'],
@@ -56,6 +65,9 @@ const SYNONYMES: Record<Champ, string[]> = {
   digicode: ['digicode', 'code_porte', 'code_acces'],
   etage: ['etage'],
   reference: ['reference', 'ref', 'numero_colis', 'reference_colis'],
+  expediteur: ['expediteur', 'donneur_ordre', 'donneur_d_ordre', 'client_expediteur', 'enseigne', 'marchand'],
+  commande: ['commande', 'numero_commande', 'ref_commande', 'n_commande', 'reference_commande'],
+  codesBarres: ['code_barres', 'codes_barres', 'code_barre', 'etiquette', 'etiquettes', 'numero_suivi', 'tracking'],
 };
 
 function normaliserEntete(s: string): string {
@@ -114,14 +126,8 @@ export function detecterSeparateur(entete: string): string {
 }
 
 /** Numéro français → format international E.164 (exigé par les fournisseurs télécom). */
-export function normaliserTelephone(brut: string): string | null {
-  const s = brut.replace(/[\s.\-()]/g, '');
-  if (!s) return null;
-  let n = s;
-  if (n.startsWith('00')) n = `+${n.slice(2)}`;
-  else if (/^0[1-9]\d{8}$/.test(n)) n = `+33${n.slice(1)}`;
-  return /^\+[1-9]\d{7,14}$/.test(n) ? n : null;
-}
+// Partagée avec l'API des expéditeurs (une seule règle pour les numéros).
+export { normaliserTelephone };
 
 /** « 9h », « 9h30 », « 09:30 », « 0930 » → « 09:30 ». */
 export function normaliserHeure(brut: string): string | null {
@@ -196,6 +202,12 @@ export function importerCsv(texte: string, date: string, fuseau = 'Europe/Paris'
     if (!telBrut) avertissement('Pas de téléphone : ni SMS ni appel pour ce client');
 
     const etage = nombre(val('etage'));
+    const reference = (val('reference') ?? '').trim() || null;
+    // Plusieurs étiquettes dans une cellule : séparées par « | », « , » ou des espaces.
+    const brutsCodes = (val('codesBarres') ?? '').split(/[|,\s]+/).filter(Boolean);
+    const codesBarres = [...new Set((brutsCodes.length ? brutsCodes : reference ? [reference] : []).map(normaliserCode))];
+    const illisibles = codesBarres.filter((c) => !codeValide(c));
+    if (illisibles.length) erreur(`Code-barres illisible : ${illisibles.join(', ')}`);
     if (problemes.some((p) => p.ligne === numero && p.bloquant)) return;
     resultat.push({
       numeroLigne: numero,
@@ -214,7 +226,10 @@ export function importerCsv(texte: string, date: string, fuseau = 'Europe/Paris'
       consigne: (val('consigne') ?? '').trim() || null,
       digicode: (val('digicode') ?? '').trim() || null,
       etage: etage === null ? null : Math.round(etage),
-      reference: (val('reference') ?? '').trim() || null,
+      reference,
+      expediteur: (val('expediteur') ?? '').trim() || null,
+      commande: (val('commande') ?? '').trim() || null,
+      codesBarres,
     });
   });
   return { lignes: resultat, problemes, colonnesIgnorees: ignorees };
