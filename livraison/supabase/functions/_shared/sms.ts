@@ -24,7 +24,8 @@ export function texteSms(motif: MotifSms, c: ContexteMessage): string {
     case 'cinq_minutes':
       return `${c.societe} : votre livreur arrive dans 5 minutes environ. Suivi : ${c.lienSuivi}`;
     case 'relance':
-      return `${c.societe} : nous n'avons pas pu vous joindre. Livraison vers ${c.heureArrivee}. Indiquez si vous serez présent : ${c.lienSuivi}`;
+      // Court exprès : tient en 1 SMS avec un lien GitHub Pages (≈ 53 caractères) et un nom de société de 25 caractères.
+      return `${c.societe} : nous n'avons pas pu vous joindre. Livraison vers ${c.heureArrivee}. Serez-vous présent ? ${c.lienSuivi}`;
     case 'retard':
       return `${c.societe} : votre livraison a du retard, nouvelle arrivée estimée ${c.heureArrivee}. Suivi : ${c.lienSuivi}`;
   }

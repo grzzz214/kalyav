@@ -16,6 +16,19 @@ describe('SMS client', () => {
     }
   });
 
+  it('avec le lien GitHub Pages (53 caractères), relance, retard et 5 min tiennent en un seul SMS', () => {
+    const github = {
+      ...ctx,
+      societe: 'Express Ouest Livraison', // 23 caractères : nom de société réaliste
+      lienSuivi: 'https://grzzz214.github.io/kalyav/suivi/#Ab12Cd34Ef56',
+    };
+    for (const motif of ['relance', 'retard', 'cinq_minutes'] as MotifSms[]) {
+      expect(segmentsSms(texteSms(motif, github)), motif).toBe(1);
+    }
+    // Le premier SMS porte deux liens (suivi + données personnelles) : 2 segments, assumé.
+    expect(segmentsSms(texteSms('depart', github))).toBe(2);
+  });
+
   it('le premier SMS contient le lien de suivi et le lien confidentialité', () => {
     const t = texteSms('depart', ctx);
     expect(t).toContain(ctx.lienSuivi);

@@ -2,6 +2,7 @@
 
 Contexte : specs livreur et manager v0.1 (`livraison/docs/`).
 Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur aux questions ouvertes, puis MVP P0 côté manager.
+Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des sociétés clientes (F7 à F9).
 
 ## Décidé par le fondateur
 
@@ -13,6 +14,9 @@ Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur a
 | F4 | Fournisseur télécom **au choix de chaque société cliente** | Réglage par société (table `telephonie_societes`, écran Réglages du manager). Connecteurs : « aucun envoi » (traces seulement, par défaut) et Twilio. La vérification ARCEP / MAN revient à chaque société avant son premier envoi ; l'écran l'en avertit. |
 | F5 | Seuil « fourgon haut » : **3,0 m** | D9 devient une décision. Au-delà de 3,0 m, le véhicule est traité comme un poids lourd : jamais Waze ni Google Maps. |
 | F6 | Priorisation du côté manager | Reçue et recopiée dans `livraison/docs/SPEC_MANAGER_v0.1.md`. Les 9 fonctions P0 sont codées (voir `livraison/README.md`). |
+| F7 | Page de suivi sur le **domaine GitHub** | GitHub Pages du dépôt, dossier `suivi/` : `https://grzzz214.github.io/kalyav/suivi/#<code>`. Le site sert déjà l'app coach à sa racine (branche `gh-pages`) : voir D23. |
+| F8 | Numéros clients effacés **30 jours** après le passage | Valeur par défaut de D22 validée. Le réglage reste ouvert par société, de 1 à 90 jours. |
+| F9 | Les sociétés clientes ont déjà un logiciel ; **l'objectif est de le remplacer** | Le système n'est pas encore prêt pour cela (modèle sans donneurs d'ordre ni colis suivis). Analyse et plan en 3 étapes : `livraison/docs/REMPLACER_LE_LOGICIEL.md`. |
 
 ## Décidé à l'implémentation (PROPOSITIONS, réversibles)
 
@@ -43,13 +47,22 @@ Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur a
 | D18 | Live rafraîchi toutes les 10 s, plan schématique | Mêmes raisons que D3 et D4 | WebSocket, Supabase Realtime |
 | D19 | Replanifier = copie « à faire » dans une tournée cible ; l'original reste un échec | Indicateurs honnêtes : le premier passage ne compte pas les replanifiés | Remettre l'arrêt d'origine à faire |
 | D20 | Identifiants télécom en écriture seule : table sans règle d'accès, lue par le seul serveur, jamais réaffichée | Une faille côté API ne les expose pas | Les ranger dans `societes.reglages` |
-| D21 | Page de suivi **statique** (`livraison/suivi-web/`), hébergeable partout, qui lit l'API JSON de la fonction `suivi` | Le domaine n'est pas tranché ; Supabase ne sert pas de HTML sans domaine personnalisé | Attendre le domaine |
-| D22 | Effacement du numéro d'un client : réglable par société, 30 jours après le passage par défaut, de 1 à 90 ; prolongé par une replanification | Question non tranchée ; même logique que F4 : la société décide, dans un cadre fixé par la base | Valeur fixe |
+| D21 | Page de suivi **statique** (`livraison/suivi-web/`), hébergeable partout, qui lit l'API JSON de la fonction `suivi` | Supabase ne sert pas de HTML sans domaine personnalisé ; hébergée sur GitHub Pages depuis F7 | Attendre un domaine |
+| D22 | Effacement du numéro d'un client : réglable par société, 30 jours après le passage par défaut (validé, F8), de 1 à 90 ; prolongé par une replanification | Même logique que F4 : la société décide, dans un cadre fixé par la base | Valeur fixe |
+| D23 | Publication par `livraison/suivi-web/publier-github-pages.sh` : ajoute `suivi/` à la branche `gh-pages`, refuse toute autre modification, mode essai | L'app coach occupe la racine du même site : ne jamais l'écraser. Inversement, **un redéploiement de l'app coach doit conserver `suivi/`** | Workflow GitHub Actions (changerait la source du site, réglage manuel) |
+| D24 | SMS de relance raccourci (« Serez-vous présent ? ») | Avec un lien `github.io` de 53 caractères, l'ancien texte faisait 170 caractères, soit 2 SMS facturés ; le nouveau en fait 158 (1 SMS) | Garder le texte et payer double |
 
 ## Questions ouvertes
 
-Tranchées le 4 décembre : ordre des arrêts (F3), fournisseur télécom (F4), priorisation (F6), seuil de hauteur (F5).
+Tranchées le 4 décembre : ordre des arrêts (F3), fournisseur télécom (F4), priorisation (F6), seuil de hauteur (F5),
+domaine (F7), délai d'effacement (F8), logiciel existant (F9).
 
-1. **Domaine personnalisé** pour la page de suivi : pas de réponse. Sans domaine, la page statique (D21) suffit ; il faut seulement un hébergement HTTPS.
-2. **Délai d'effacement des numéros clients** : réglable (D22) ; les 30 jours par défaut sont à confirmer avec un juriste.
-3. **Lignes « P0 si… »** de la priorisation : les premières sociétés clientes ont-elles déjà un logiciel (import par API) ? Travaillent-elles avec des indépendants (mode prestataire) ?
+1. **Quel logiciel** utilisent les sociétés clientes, et qu'en font-elles chaque jour ? Conditionne l'étape 2 du remplacement
+   (`livraison/docs/REMPLACER_LE_LOGICIEL.md`).
+2. Travaillent-elles avec des **indépendants** ? Si oui, le mode prestataire passe en P0.
+3. **Confiance dans le lien** : un SMS « Express Ouest Livraison » qui pointe vers `grzzz214.github.io` peut passer pour de
+   l'hameçonnage. Pour la production : une organisation GitHub « kalyav » (`kalyav.github.io`, gratuit, nom à vérifier)
+   ou un domaine personnalisé sur GitHub Pages (environ 10 € par an).
+4. **Premier SMS à un seul lien** (PROPOSITION) : il fait 2 SMS facturés à cause de ses deux liens (suivi + données personnelles).
+   La page de suivi affiche déjà le lien « Vos données personnelles » : n'en garder qu'un diviserait par deux le coût
+   du SMS le plus fréquent. À valider par un juriste (information RGPD dès le premier contact).

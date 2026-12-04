@@ -4,6 +4,7 @@ App mobile Expo (iOS, Android ; web pour la démo) pour les livreurs **salariés
 page de suivi client, et leur back-end Supabase.
 Specs d'origine : [`docs/SPEC_LIVREUR_v0.1.md`](docs/SPEC_LIVREUR_v0.1.md), [`docs/SPEC_MANAGER_v0.1.md`](docs/SPEC_MANAGER_v0.1.md).
 Décisions (fondateur et implémentation) : [`../DECISIONS/2026-12-04-livraison.md`](../DECISIONS/2026-12-04-livraison.md).
+Objectif suivant, remplacer le logiciel des sociétés clientes : [`docs/REMPLACER_LE_LOGICIEL.md`](docs/REMPLACER_LE_LOGICIEL.md).
 
 > Projet séparé de l'app coach sport à la racine du dépôt : ses propres dépendances, tests et identifiant (`app.kalyav.livraison`).
 
@@ -44,7 +45,7 @@ npx expo start          # w = navigateur ; i / a = simulateur (voir « Appareil 
 Vérifications (toutes exécutées, voir plus bas) :
 
 ```bash
-npm test                         # 126 tests vitest (cœur métier, manager, règles serveur partagées)
+npm test                         # 127 tests vitest (cœur métier, manager, règles serveur partagées)
 npx tsc --noEmit                 # typage strict
 npx expo lint                    # lint (règles du compilateur React comprises)
 node suivi-web/test-navigateur.cjs              # page de suivi dans Chromium (API simulée)
@@ -94,14 +95,19 @@ heures affichées dans le fuseau de la société, pas celui du navigateur ; Live
 
 ## Page de suivi client
 
-`suivi-web/` : trois fichiers statiques (HTML, CSS, JS sans dépendance), hébergeables n'importe où en HTTPS.
-Ils lisent l'API JSON de la fonction `suivi` (CORS ouvert, aucune donnée sans le code du lien).
+`suivi-web/` : trois fichiers statiques (HTML, CSS, JS sans dépendance). Ils lisent l'API JSON de la fonction `suivi`
+(CORS ouvert, aucune donnée sans le code du lien). Hébergement retenu : **GitHub Pages du dépôt** (décision F7),
+dossier `suivi/` du site, à côté de l'app coach qui en occupe la racine.
 
-1. Dans `suivi-web/index.html`, remplacer `REF_PROJET` dans la balise `<meta name="kalyav-api">`.
-2. Publier le dossier sur un hébergement statique.
-3. Secret `URL_SUIVI` des fonctions = adresse de la page suivie de `#` (ex. `https://suivi.exemple.fr/#`).
-   Les SMS contiendront `https://suivi.exemple.fr/#<code>`. Avec un domaine personnalisé sur Supabase,
-   `URL_SUIVI` peut aussi être l'adresse de la fonction `suivi`, qui sert alors elle-même la page.
+```bash
+# Une fois le projet Supabase créé (aperçu sans rien envoyer : ajouter --essai)
+livraison/suivi-web/publier-github-pages.sh https://<ref>.supabase.co/functions/v1/suivi
+```
+
+Le script copie la page dans la branche `gh-pages` (dossier `suivi/`), y inscrit l'adresse de l'API, et refuse
+toute modification hors de `suivi/`. Puis : secret des fonctions `URL_SUIVI=https://grzzz214.github.io/kalyav/suivi/#`.
+Les SMS contiendront `https://grzzz214.github.io/kalyav/suivi/#<code>`.
+**Attention : un redéploiement de l'app coach sur `gh-pages` doit conserver le dossier `suivi/`.**
 
 ## Fournisseur télécom (au choix de chaque société)
 
@@ -143,7 +149,7 @@ un agent pourra plus tard proposer les mêmes décisions.
 1. Créer un projet Supabase, activer PostGIS, `pg_cron` et `pg_net`.
 2. Appliquer `supabase/migrations/*.sql` (CLI : `npx supabase db push`).
 3. Secrets des fonctions : `ORCHESTRATEUR_SECRET` et `TELEPHONIE_SECRET` (32 caractères au moins),
-   `URL_SUIVI` (voir « Page de suivi client »), `URL_CONFIDENTIALITE`.
+   `URL_SUIVI` (voir « Page de suivi client » : publier la page d'abord), `URL_CONFIDENTIALITE`.
 4. Déployer les fonctions (`npx supabase functions deploy`) ; `supabase/config.toml` désactive la
    vérification JWT de la plateforme : chacune vérifie elle-même son appelant.
 5. Exécuter `supabase/planification.sql` (purge chaque nuit, orchestrateur chaque minute).
@@ -164,8 +170,8 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 
 **FAIT (exécuté ici)**
 
-- 126 tests unitaires : conduite, tournée, ordre libre, fusion des mises à jour, file hors ligne, navigation
-  poids lourds, règles SMS/appel, Twilio (requêtes et TwiML, sur réponses simulées), page de suivi et format des liens,
+- 127 tests unitaires : conduite, tournée, ordre libre, fusion des mises à jour, file hors ligne, navigation
+  poids lourds, règles SMS/appel, Twilio (requêtes et TwiML, sur réponses simulées), page de suivi, format des liens et longueur des SMS,
   import CSV, géocodage (sur une réponse réelle de la Géoplateforme), ordre automatique, alertes, indicateurs, fuseaux.
 - Typage strict et lint propres. Fonctions serveur typées avec `deno check`.
 - Migrations appliquées sur PostgreSQL 16 + PostGIS 3.4. Tests SQL : étanchéité entre sociétés
@@ -179,7 +185,9 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
     fin de journée, récap ; ordre libre (arrêt 3 avant l'arrêt 1) ; mise à jour du manager après redémarrage de l'app ;
   - manager : connexion, Live, détail et preuve, import, adresses à vérifier, répartition, publication,
     réaffectation, replanification, indicateurs, équipe, réglages, journal des accès, tablette ;
-  - page de suivi : réponse « présent », consigne, lien expiré, injection de HTML neutralisée.
+  - page de suivi : réponse « présent », consigne, lien expiré, injection de HTML neutralisée ;
+    publication sur une copie locale de `gh-pages` (seuls 3 fichiers ajoutés dans `suivi/`, relance sans effet,
+    adresses d'API invalides refusées), puis page servie comme GitHub Pages sous `/kalyav/suivi/`, à côté de l'app coach.
 - Aucun texte hors cadre ni débordement horizontal sur les écrans livreur à 360 et 412 px de large,
   ni sur les écrans de la console à 1440 px, ni sur le Live en tablette (820 px)
   (détecteur automatique, lui-même vérifié sur un cas fabriqué).
@@ -189,6 +197,7 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 - Fonctions serveur contre un vrai Supabase (orchestrateur, suivi, retour télécom, activation),
   transport Supabase de l'app et API Supabase de la console.
 - Envoi réel par Twilio (SMS, appel, retour des touches).
+- Publication réelle sur GitHub Pages (attend le projet Supabase et le feu vert pour écrire dans `gh-pages`).
 - Sur téléphone réel :
   - GPS en arrière-plan derrière Waze, et sa tenue chez les fabricants Android agressifs ;
   - annonces vocales quand l'app est en arrière-plan ;
@@ -203,3 +212,5 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 - Double authentification des managers (Supabase Auth MFA) : non faite.
 - Chiffrement des identifiants télécom au repos (Supabase Vault) : aujourd'hui en clair dans une table inaccessible par l'API.
 - Relecture juridique : textes RGPD, durées de conservation, seuil « silence anormal », consultation du CSE.
+- Lien de suivi sous un nom de confiance (organisation GitHub « kalyav » ou domaine personnalisé) : `grzzz214.github.io`
+  dans un SMS peut passer pour de l'hameçonnage.
