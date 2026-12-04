@@ -20,13 +20,13 @@ Deno.serve(async (req) => {
   const empreinte = await empreinteSha256(code);
   const { data: c } = await db
     .from('codes_activation')
-    .select('livreur_id, societe_id, livreurs!inner(prenom, actif), societes!inner(nom)')
+    .select('livreur_id, societe_id, livreurs!inner(prenom, actif, statut_emploi), societes!inner(nom)')
     .eq('empreinte', empreinte)
     .is('utilise_le', null)
     .gt('expire_le', new Date().toISOString())
     .maybeSingle();
   // Même message pour tous les cas d'échec : on ne dit pas si le code a existé.
-  const livreur = c?.livreurs as unknown as { prenom: string; actif: boolean } | undefined;
+  const livreur = c?.livreurs as unknown as { prenom: string; actif: boolean; statut_emploi: 'salarie' | 'independant' } | undefined;
   if (!c || !livreur?.actif) return json({ erreur: 'Code invalide ou expiré' }, 400);
 
   // Usage unique, y compris si deux téléphones envoient le code en même temps.
@@ -50,6 +50,6 @@ Deno.serve(async (req) => {
     access_token: session.session.access_token,
     refresh_token: session.session.refresh_token,
     expires_in: session.session.expires_in,
-    livreur: { id: c.livreur_id, prenom: livreur.prenom, societe: (c.societes as unknown as { nom: string }).nom, societe_id: c.societe_id },
+    livreur: { id: c.livreur_id, prenom: livreur.prenom, societe: (c.societes as unknown as { nom: string }).nom, societe_id: c.societe_id, statut_emploi: livreur.statut_emploi },
   });
 });

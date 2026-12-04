@@ -91,3 +91,17 @@ describe('réglages de la société (RGPD)', () => {
     expect((await api.reglages()).conservationTelephonesJours).toBe(15);
   });
 });
+
+describe('prestataire indépendant dans la démo', () => {
+  it('Inès : avancement visible, mais ni position ni trajet pour le manager', async () => {
+    const api = new ApiDemo(M);
+    const ines = (await api.tournees(JOUR)).find((t) => t.livreur?.prenom === 'Inès')!;
+    expect(ines.livreur?.statutEmploi).toBe('independant');
+    expect(ines.etatLivreur.journee).toBe('en_cours');
+    expect(ines.etatLivreur.position).toBeNull();
+    expect(ines.arrets.some((a) => a.statut === 'livre')).toBe(true);
+    await expect(api.trajet(ines.livreur!.id, JOUR)).rejects.toThrow(/prestataire/);
+    const karim = (await api.tournees(JOUR)).find((t) => t.livreur?.prenom === 'Karim')!;
+    await expect(api.trajet(karim.livreur!.id, JOUR)).resolves.toBeDefined();
+  });
+});

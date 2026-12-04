@@ -7,7 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { appliquerJournal, etatLivreurDepuis, journalLisible, type EvenementBrut, type PositionLive } from '../../core/manager/suivi';
 import type { ArretSuivi, StatutTournee, TourneeSuivie } from '../../core/manager/types';
-import type { AppNavigation, Coord } from '../../core/types';
+import type { AppNavigation, Coord, StatutEmploi } from '../../core/types';
 import {
   REGLAGES_DEFAUT,
   type ApiManager,
@@ -68,13 +68,13 @@ interface LigneTournee {
   heure_debut_prevue: string | null;
   livreur_id: string | null;
   depot: { nom: string; lat: number; lon: number };
-  livreur: { id: string; prenom: string; nom: string; actif: boolean } | null;
+  livreur: { id: string; prenom: string; nom: string; actif: boolean; statut_emploi: StatutEmploi } | null;
   vehicule: { id: string; nom: string; immatriculation: string; hauteur_m: number; ptac_kg: number; longueur_m: number; app_navigation: AppNavigation } | null;
   arrets: LigneArret[];
 }
 
 const SELECT_TOURNEE =
-  'id,nom,date,statut,heure_debut_prevue,livreur_id,depot:depots(nom,lat,lon),livreur:livreurs(id,prenom,nom,actif),' +
+  'id,nom,date,statut,heure_debut_prevue,livreur_id,depot:depots(nom,lat,lon),livreur:livreurs(id,prenom,nom,actif,statut_emploi),' +
   'vehicule:vehicules(id,nom,immatriculation,hauteur_m,ptac_kg,longueur_m,app_navigation),' +
   'arrets(id,ordre,adresse,ville,lat,lon,creneau_debut,creneau_fin,attributs,acces,client_nom,sms_seulement,colis,preuve_exigee,photo_depot_url,statut,heure_prevue,motif_echec,replanifie_depuis,replanifie_vers)';
 
@@ -216,7 +216,7 @@ export class ApiSupabase implements ApiManager {
         date: t.date,
         statut: t.statut,
         depot: { nom: t.depot.nom, position: { lat: t.depot.lat, lon: t.depot.lon } },
-        livreur: t.livreur,
+        livreur: t.livreur ? { id: t.livreur.id, prenom: t.livreur.prenom, nom: t.livreur.nom, actif: t.livreur.actif, statutEmploi: t.livreur.statut_emploi } : null,
         vehicule: t.vehicule && {
           id: t.vehicule.id,
           nom: t.vehicule.nom,
@@ -289,14 +289,14 @@ export class ApiSupabase implements ApiManager {
 
   async equipe(): Promise<Equipe> {
     const [livreurs, vehicules, depots] = await Promise.all([
-      this.tout<{ id: string; prenom: string; nom: string; actif: boolean }>('/livreurs?select=id,prenom,nom,actif&order=prenom'),
+      this.tout<{ id: string; prenom: string; nom: string; actif: boolean; statut_emploi: StatutEmploi }>('/livreurs?select=id,prenom,nom,actif,statut_emploi&order=prenom'),
       this.tout<{ id: string; nom: string; immatriculation: string; hauteur_m: number; ptac_kg: number; longueur_m: number; app_navigation: AppNavigation; actif: boolean }>(
         '/vehicules?select=*&order=nom',
       ),
       this.tout<{ id: string; nom: string; lat: number; lon: number }>('/depots?select=id,nom,lat,lon&order=nom'),
     ]);
     return {
-      livreurs,
+      livreurs: livreurs.map((l) => ({ id: l.id, prenom: l.prenom, nom: l.nom, actif: l.actif, statutEmploi: l.statut_emploi })),
       vehicules: vehicules.map((v) => ({
         id: v.id,
         nom: v.nom,
@@ -309,8 +309,12 @@ export class ApiSupabase implements ApiManager {
     };
   }
 
-  async creerLivreur(prenom: string, nom: string) {
-    await this.rest('/livreurs', { method: 'POST', body: JSON.stringify({ societe_id: this.societeId(), prenom, nom }), headers: { prefer: 'return=minimal' } });
+  async creerLivreur(prenom: string, nom: string, statutEmploi: StatutEmploi) {
+    await this.rest('/livreurs', {
+      method: 'POST',
+      body: JSON.stringify({ societe_id: this.societeId(), prenom, nom, statut_emploi: statutEmploi }),
+      headers: { prefer: 'return=minimal' },
+    });
   }
 
   async creerVehicule(v: NouveauVehicule) {

@@ -13,6 +13,7 @@ import type { ActionSuivante, DonneesParType, MotifEchec, TypeEvenement } from '
 import { avancer, estArrive, etatConduiteInitial, precisionAcceptable, tic, type EchantillonGps } from '../core/conduite';
 import { creerEvenement, type ContexteEmission } from '../core/evenements';
 import { fusionnerTournee, resumeFusion } from '../core/fusion';
+import { estIndependant, positionAEnvoyer } from '../core/prestataire';
 import { cumulerDistance, statsJourneeVides } from '../core/recap';
 import { heureCourte, isoLocal } from '../core/temps';
 import {
@@ -494,7 +495,8 @@ export function traiterFix(e: EchantillonGps) {
   }
   // Envoi : toutes les 5 s en roulant, toutes les 30 s à l'arrêt (spec, à tester).
   const intervalle = apres.mode === 'conduite' ? 5_000 : 30_000;
-  if (precisionAcceptable(e) && Date.now() - dernierEnvoiPosition >= intervalle) {
+  // Indépendant : position envoyée seulement en route vers un client (mode prestataire, la base le vérifie aussi).
+  if (precisionAcceptable(e) && Date.now() - dernierEnvoiPosition >= intervalle && positionAEnvoyer(s.livreur?.statutEmploi, s.tournee.arrets)) {
     dernierEnvoiPosition = Date.now();
     void emettre('position', null, {}).catch(() => undefined);
   }
@@ -572,6 +574,16 @@ async function rechargerTournee() {
 // ---------------------------------------------------------------------------
 
 /** Démo : le manager ajoute un arrêt urgent et retire le dernier arrêt non traité. */
+/** Démo : bascule le profil entre salarié et prestataire indépendant (texte d'information remontré). */
+export function basculerProfilDemo() {
+  const l = get().livreur;
+  if (!l) return;
+  const statutEmploi = estIndependant(l.statutEmploi) ? 'salarie' : 'independant';
+  set({ livreur: { ...l, statutEmploi }, infoRgpdVue: false });
+  journaliser('serveur', statutEmploi === 'independant' ? 'Profil prestataire indépendant : position seulement en route vers un client' : 'Profil salarié');
+  router.replace('/information');
+}
+
 export function simulerModificationManager() {
   transportDemo?.simulerModificationManager();
 }

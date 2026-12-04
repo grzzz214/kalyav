@@ -10,7 +10,8 @@ import { dateLocale } from '../../core/manager/fuseau';
 import { ordonner, type PointLivraison } from '../../core/manager/optimisation';
 import type { ArretSuivi, LivreurEquipe, StatutTournee, TourneeSuivie } from '../../core/manager/types';
 import { distanceM, interpoler, type Coord } from '../../core/geo';
-import type { Vehicule } from '../../core/types';
+import { reglesSuivi } from '../../core/prestataire';
+import type { StatutEmploi, Vehicule } from '../../core/types';
 import { REPONSES_GEOPLATEFORME } from '../../data/geocodageDemo';
 import { PHOTO_DEMO_PREUVE } from '../../data/imagesDemo';
 import {
@@ -93,10 +94,11 @@ function nouvelArret(i: number, ordre: number, adresse: string, position: Coord,
 export class ApiDemo implements ApiManager {
   readonly mode = 'demo' as const;
   private livreurs: LivreurEquipe[] = [
-    { id: 'demo-l-karim', prenom: 'Karim', nom: 'Benali', actif: true },
-    { id: 'demo-l-ines', prenom: 'Inès', nom: 'Moreau', actif: true },
-    { id: 'demo-l-thomas', prenom: 'Thomas', nom: 'Guerin', actif: true },
-    { id: 'demo-l-julie', prenom: 'Julie', nom: 'Carré', actif: true },
+    { id: 'demo-l-karim', prenom: 'Karim', nom: 'Benali', actif: true, statutEmploi: 'salarie' },
+    // Prestataire indépendante : ni position sur le Live, ni trajet, ni alerte de surveillance.
+    { id: 'demo-l-ines', prenom: 'Inès', nom: 'Moreau', actif: true, statutEmploi: 'independant' },
+    { id: 'demo-l-thomas', prenom: 'Thomas', nom: 'Guerin', actif: true, statutEmploi: 'salarie' },
+    { id: 'demo-l-julie', prenom: 'Julie', nom: 'Carré', actif: true, statutEmploi: 'salarie' },
   ];
   private vehicules: (Vehicule & { actif: boolean })[] = [
     { id: 'demo-v-1', nom: 'Utilitaire 12 m³', immatriculation: 'GH-123-JK', gabarit: { hauteurM: 2.5, ptacKg: 3500, longueurM: 5.9 }, appNavigation: 'waze', actif: true },
@@ -334,7 +336,8 @@ export class ApiDemo implements ApiManager {
       arrets: appliquerJournal(t.arrets, evts),
       etatLivreur: etatLivreurDepuis(
         evts.filter((e) => e.livreur_id === t.livreurId),
-        t.livreurId ? (this.positions.get(t.livreurId) ?? null) : null,
+        // Comme la RLS en production : la position d'un prestataire ne quitte pas le serveur.
+        t.livreurId && reglesSuivi(livreur?.statutEmploi).positionVisibleManager ? (this.positions.get(t.livreurId) ?? null) : null,
         m,
       ),
       coutCommunicationEur: Math.round((this.couts.get(t.id) ?? 0) * 100) / 100,
@@ -376,6 +379,7 @@ export class ApiDemo implements ApiManager {
 
   async trajet(livreurId: string, date: string): Promise<Coord[]> {
     const l = this.livreurs.find((x) => x.id === livreurId);
+    if (!reglesSuivi(l?.statutEmploi).positionVisibleManager) throw new Error('Trajet non disponible : prestataire indépendant (suivi limité à la prestation)');
     this.tracer('trajet_livreur', `Consultation du trajet de ${l?.prenom ?? 'livreur'} (${date})`);
     return this.traces.get(livreurId) ?? [];
   }
@@ -440,8 +444,8 @@ export class ApiDemo implements ApiManager {
     return { livreurs: [...this.livreurs], vehicules: [...this.vehicules], depots: [DEPOT] };
   }
 
-  async creerLivreur(prenom: string, nom: string) {
-    this.livreurs.push({ id: id('livreur'), prenom, nom, actif: true });
+  async creerLivreur(prenom: string, nom: string, statutEmploi: StatutEmploi) {
+    this.livreurs.push({ id: id('livreur'), prenom, nom, actif: true, statutEmploi });
   }
 
   async creerVehicule(v: NouveauVehicule) {

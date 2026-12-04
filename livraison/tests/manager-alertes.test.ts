@@ -17,7 +17,7 @@ function tournee(partiel: Partial<TourneeSuivie>): TourneeSuivie {
     date: '2026-12-04',
     statut: 'en_cours',
     depot: { nom: 'Dépôt', position: { lat: 47.21, lon: -1.55 } },
-    livreur: { id: 'l1', prenom: 'Karim', nom: 'B', actif: true },
+    livreur: { id: 'l1', prenom: 'Karim', nom: 'B', actif: true, statutEmploi: 'salarie' },
     vehicule: null,
     heureDebutPrevue: '2026-12-04T08:30:00+01:00',
     arrets: [],
@@ -28,6 +28,38 @@ function tournee(partiel: Partial<TourneeSuivie>): TourneeSuivie {
 }
 
 describe('alertes du Live', () => {
+  it('prestataire indépendant : ni « non démarrée » ni « silence », mais les alertes de livraison restent', () => {
+    const prestataire = { id: 'l2', prenom: 'Sam', nom: 'P', actif: true, statutEmploi: 'independant' as const };
+    const nonDemarree = tournee({
+      livreur: prestataire,
+      statut: 'publiee',
+      heureDebutPrevue: '2026-12-04T10:00:00+01:00',
+      etatLivreur: { journee: 'hors_journee', dernierEvenementMs: null, position: null, nombrePauses: 0, dureePausesMin: 0 },
+    });
+    const silencieuse = tournee({
+      id: 't2',
+      livreur: prestataire,
+      etatLivreur: { journee: 'en_cours', dernierEvenementMs: MAINTENANT - 90 * 60_000, position: null, nombrePauses: 0, dureePausesMin: 0 },
+      arrets: [suivi({ id: 'x1', ordre: 1, statut: 'echec' })],
+    });
+    const types = calculerAlertes([nonDemarree, silencieuse], MAINTENANT).map((a) => a.type);
+    expect(types).not.toContain('tournee_non_demarree');
+    expect(types).not.toContain('silence_anormal');
+    expect(types).toContain('livraison_echec');
+  });
+
+  it('sans position, les créneaux se calculent depuis le dernier arrêt atteint, pas depuis le dépôt', () => {
+    const loin = { lat: 47.3, lon: -1.55 }; // à 10 km du dépôt
+    const t = tournee({
+      etatLivreur: { journee: 'en_cours', dernierEvenementMs: MAINTENANT - 60_000, position: null, nombrePauses: 0, dureePausesMin: 0 },
+      arrets: [
+        suivi({ id: 'a1', ordre: 1, statut: 'livre', position: loin, clotureA: '2026-12-04T10:58:00+01:00' }),
+        suivi({ id: 'a2', ordre: 2, statut: 'a_faire', position: { lat: 47.301, lon: -1.55 }, creneau: { debut: '2026-12-04T10:00:00+01:00', fin: '2026-12-04T11:12:00+01:00' } }),
+      ],
+    });
+    expect(calculerAlertes([t], MAINTENANT).map((a) => a.type)).not.toContain('creneau_menace');
+  });
+
   it('tournée non démarrée 15 min après l’heure prévue', () => {
     const t = tournee({ statut: 'publiee', heureDebutPrevue: '2026-12-04T10:40:00+01:00', etatLivreur: { journee: 'hors_journee', dernierEvenementMs: null, position: null, nombrePauses: 0, dureePausesMin: 0 } });
     expect(calculerAlertes([t], MAINTENANT).map((a) => a.type)).toEqual(['tournee_non_demarree']);

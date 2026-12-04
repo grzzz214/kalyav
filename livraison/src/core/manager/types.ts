@@ -1,5 +1,5 @@
 /** Vue du manager : tournées suivies, arrêts enrichis du journal (réponse client, preuve). */
-import type { Arret, Coord, Vehicule } from '../types';
+import type { Arret, Coord, StatutEmploi, Vehicule } from '../types';
 
 export type StatutTournee = 'brouillon' | 'publiee' | 'en_cours' | 'terminee';
 
@@ -8,6 +8,7 @@ export interface LivreurEquipe {
   prenom: string;
   nom: string;
   actif: boolean;
+  statutEmploi: StatutEmploi;
 }
 
 export interface EtatLivreur {

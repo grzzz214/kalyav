@@ -2,7 +2,8 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { estPoidsLourd, NOM_APP } from '../../core/navigation';
-import type { AppNavigation } from '../../core/types';
+import { LIBELLE_STATUT } from '../../core/prestataire';
+import type { AppNavigation, StatutEmploi } from '../../core/types';
 import { apiManager } from '../../services/manager';
 import { Texte } from '../../ui/composants/base';
 import { Coque } from '../../ui/manager/Coque';
@@ -19,6 +20,7 @@ export default function Equipe() {
   const { donnees, erreur, recharger } = useDonnees(chargerEquipe, 60_000);
   const [prenom, setPrenom] = useState('');
   const [nom, setNom] = useState('');
+  const [statut, setStatut] = useState<StatutEmploi>('salarie');
   const [code, setCode] = useState<{ livreur: string; code: string } | null>(null);
   const [v, setV] = useState({ nom: '', immatriculation: '', hauteur: '2,5', ptac: '3500', longueur: '5,9', app: 'waze' as AppNavigation });
   const [erreurAction, setErreurAction] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export default function Equipe() {
             <Texte v="corpsFort" style={{ flex: 1, minWidth: 160 }}>
               {l.prenom} {l.nom}
             </Texte>
+            {l.statutEmploi === 'independant' ? <Etiquette texte="Prestataire" couleur={t.surfaceForte} surCouleur={t.texte} /> : null}
             <Etiquette texte={l.actif ? 'Actif' : 'Inactif'} couleur={l.actif ? t.ok : t.surfaceForte} surCouleur={l.actif ? t.surOk : t.texte} />
             <Bouton
               petit
@@ -70,6 +73,14 @@ export default function Equipe() {
         <View style={{ flexDirection: 'row', gap: espace.s, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <Champ libelle="Prénom" valeur={prenom} onChange={setPrenom} largeur={180} />
           <Champ libelle="Nom" valeur={nom} onChange={setNom} largeur={180} />
+          <Choix<StatutEmploi>
+            options={[
+              { valeur: 'salarie', libelle: LIBELLE_STATUT.salarie },
+              { valeur: 'independant', libelle: LIBELLE_STATUT.independant },
+            ]}
+            valeur={statut}
+            onChange={setStatut}
+          />
           <Bouton
             libelle="Ajouter"
             icone={Plus}
@@ -77,13 +88,22 @@ export default function Equipe() {
             desactive={!prenom.trim() || !nom.trim()}
             onPress={() =>
               void agir(async () => {
-                await apiManager().creerLivreur(prenom.trim(), nom.trim());
+                await apiManager().creerLivreur(prenom.trim(), nom.trim(), statut);
                 setPrenom('');
                 setNom('');
+                setStatut('salarie');
               })
             }
           />
         </View>
+        {statut === 'independant' ? (
+          <Texte v="petit" couleur={t.texteDoux}>
+            Prestataire indépendant : suivi limité à la prestation. Sa position ne part que pendant un trajet vers un client
+            (pour le prévenir) et n’apparaît ni sur le Live ni en trajet ; pas de pause déclarée, pas d’alerte sur son heure de
+            départ ni sur ses silences. Pas d’objectif ni de sanction individuels (risque de requalification en salariat :
+            arrêt Take Eat Easy, Cour de cassation, 2018). À valider par un avocat en droit social.
+          </Texte>
+        ) : null}
       </Panneau>
 
       <Panneau titre="Véhicules">

@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { calculerAlertes } from '../../../core/manager/alertes';
 import type { ArretSuivi } from '../../../core/manager/types';
 import { estPoidsLourd } from '../../../core/navigation';
+import { reglesSuivi } from '../../../core/prestataire';
 import { heureSociete } from '../../../core/manager/fuseau';
 import { dureeCourte } from '../../../core/temps';
 import { estTermine, etasRestantes, progression, retardPrevuMin, statutAffiche } from '../../../core/tournee';
@@ -50,6 +51,7 @@ export default function DetailTournee() {
   );
   if (!d) return <Coque titre="Tournée">{erreur ? <Erreur message={erreur} /> : <Texte>Chargement…</Texte>}</Coque>;
   const tr = d.tournee;
+  const suivi = reglesSuivi(tr.livreur?.statutEmploi);
   const p = progression(tr.arrets);
   const alertes = calculerAlertes([tr], maintenant);
   const cibles = (autres.donnees ?? []).filter((x) => x.id !== tr.id && x.statut !== 'terminee');
@@ -82,7 +84,11 @@ export default function DetailTournee() {
         <Indicateur valeur={`${p.livres}/${p.total}`} libelle="livrés" />
         <Indicateur valeur={`${p.echecs + p.reportes}`} libelle="échecs et reports" />
         <Indicateur valeur={`${tr.coutCommunicationEur.toFixed(2).replace('.', ',')} €`} libelle="SMS et appels" />
-        <Indicateur valeur={`${tr.etatLivreur.nombrePauses}`} libelle={`pause${tr.etatLivreur.nombrePauses > 1 ? 's' : ''} · ${dureeCourte(tr.etatLivreur.dureePausesMin)} (lieu jamais montré)`} />
+        {suivi.positionVisibleManager ? (
+          <Indicateur valeur={`${tr.etatLivreur.nombrePauses}`} libelle={`pause${tr.etatLivreur.nombrePauses > 1 ? 's' : ''} · ${dureeCourte(tr.etatLivreur.dureePausesMin)} (lieu jamais montré)`} />
+        ) : (
+          <Indicateur valeur="Prestataire" libelle="suivi limité aux livraisons" />
+        )}
         {tr.vehicule ? <Indicateur valeur={tr.vehicule.nom} libelle={`${tr.vehicule.immatriculation}${estPoidsLourd(tr.vehicule.gabarit) ? ' · gabarit poids lourd' : ''}`} /> : null}
       </View>
       {alertes
@@ -107,14 +113,20 @@ export default function DetailTournee() {
       <View style={{ flexDirection: large ? 'row' : 'column', gap: espace.l, alignItems: 'flex-start' }}>
         <View style={{ flex: large ? 1.3 : undefined, width: large ? undefined : '100%', gap: espace.s }}>
           <CarteLive tournees={[tr]} sante={{ [tr.id]: alertes.some((a) => a.urgence !== 'normale') ? 'attention' : 'ok' }} selection={tr.id} trajet={trajet} hauteur={420} maintenantMs={maintenant} />
-          <Bouton
-            petit
-            icone={Footprints}
-            variante="contour"
-            libelle={trajet ? 'Trajet affiché (consultation enregistrée)' : 'Afficher le trajet du jour'}
-            desactive={!tr.livreur || trajet !== null}
-            onPress={() => void voirTrajet()}
-          />
+          {suivi.positionVisibleManager ? (
+            <Bouton
+              petit
+              icone={Footprints}
+              variante="contour"
+              libelle={trajet ? 'Trajet affiché (consultation enregistrée)' : 'Afficher le trajet du jour'}
+              desactive={!tr.livreur || trajet !== null}
+              onPress={() => void voirTrajet()}
+            />
+          ) : (
+            <Texte v="petit" couleur={t.texteDoux}>
+              Prestataire indépendant : ni position en direct ni trajet, seulement l’avancement des livraisons.
+            </Texte>
+          )}
         </View>
         <Panneau titre="Chronologie" style={{ flex: large ? 1 : undefined, width: large ? undefined : '100%', maxHeight: 470 }}>
           {/* Défilement interne : le panneau garde sa hauteur maximale, les lignes ne débordent pas. */}

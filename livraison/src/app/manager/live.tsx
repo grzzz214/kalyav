@@ -84,6 +84,7 @@ export default function Live() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: espace.s, flexWrap: 'wrap' }}>
                 <Texte v="corpsFort">{x.livreur ? `${x.livreur.prenom} · ${x.nom}` : `${x.nom} · sans livreur`}</Texte>
                 <Etiquette texte={x.etatLivreur.journee === 'en_pause' ? 'En pause' : STATUT[x.statut]} couleur={x.etatLivreur.journee === 'en_pause' ? t.attention : t.surfaceForte} surCouleur={x.etatLivreur.journee === 'en_pause' ? t.surAttention : t.texte} />
+                {x.livreur?.statutEmploi === 'independant' ? <Etiquette texte="Prestataire · position non suivie" couleur={t.surfaceForte} surCouleur={t.texteDoux} /> : null}
               </View>
               <Texte v="petit" couleur={t.texteDoux}>
                 {p.livres}/{p.total} livrés

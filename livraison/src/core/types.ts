@@ -80,10 +80,15 @@ export interface Tournee {
   arrets: Arret[];
 }
 
+/** Salarié, ou prestataire indépendant (suivi limité à la prestation : voir core/prestataire.ts). */
+export type StatutEmploi = 'salarie' | 'independant';
+
 export interface Livreur {
   id: string;
   prenom: string;
   societe: string;
+  /** Absent dans les données enregistrées avant le mode prestataire : salarié. */
+  statutEmploi?: StatutEmploi;
 }
 
 export type EtatJournee = 'hors_journee' | 'en_cours' | 'en_pause' | 'terminee';

@@ -5,7 +5,7 @@
 import type { PlageHoraire } from '../../../supabase/functions/_shared/communication';
 import type { SeuilsAlertes } from '../../core/manager/alertes';
 import type { ArretSuivi, ElementJournal, LivreurEquipe, TourneeSuivie } from '../../core/manager/types';
-import type { AppNavigation, Coord, Vehicule } from '../../core/types';
+import type { AppNavigation, Coord, StatutEmploi, Vehicule } from '../../core/types';
 
 export interface SessionManager {
   utilisateurId: string;
@@ -128,7 +128,8 @@ export interface ApiManager {
   aReplanifier(): Promise<ArretAReplanifier[]>;
   replanifierArret(arretId: string, tourneeId: string): Promise<void>;
   equipe(): Promise<Equipe>;
-  creerLivreur(prenom: string, nom: string): Promise<void>;
+  /** Salarié, ou prestataire indépendant (suivi limité à la prestation, voir core/prestataire.ts). */
+  creerLivreur(prenom: string, nom: string, statutEmploi: StatutEmploi): Promise<void>;
   creerVehicule(v: NouveauVehicule): Promise<void>;
   codeActivation(livreurId: string): Promise<string>;
   importerTournee(b: Brouillon): Promise<string>;

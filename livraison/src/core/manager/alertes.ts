@@ -3,8 +3,18 @@
  * tournée et par type, chacune avec son action recommandée. P0 : alertes critiques
  * et hautes en tête ; les normales attendent dans la file.
  */
+import { reglesSuivi } from '../prestataire';
 import { etasRestantes, estTermine, PARAMS_TOURNEE } from '../tournee';
+import type { Coord } from '../types';
 import type { TourneeSuivie } from './types';
+
+/** Sans position (prestataire indépendant, ou téléphone sans réseau) : depuis le dernier arrêt atteint, pas depuis le dépôt. */
+function pointDeDepart(t: TourneeSuivie): Coord {
+  if (t.etatLivreur.position) return t.etatLivreur.position;
+  const quand = (a: TourneeSuivie['arrets'][number]) => Date.parse(a.clotureA ?? a.arriveeA ?? '') || 0;
+  const atteints = t.arrets.filter((a) => a.statut === 'sur_place' || a.statut === 'livre' || a.statut === 'echec').sort((a, b) => quand(b) - quand(a));
+  return atteints[0]?.position ?? t.depot.position;
+}
 
 export type TypeAlerte = 'incident' | 'creneau_menace' | 'tournee_non_demarree' | 'silence_anormal' | 'livraison_echec' | 'client_injoignable';
 export type Urgence = 'critique' | 'haute' | 'normale';
@@ -34,8 +44,10 @@ export function calculerAlertes(tournees: TourneeSuivie[], maintenantMs: number,
   for (const t of tournees) {
     const qui = t.livreur ? t.livreur.prenom : 'Tournée sans livreur';
     const ajouter = (a: Omit<Alerte, 'id' | 'tourneeId'>) => alertes.push({ ...a, id: `${a.type}:${t.id}`, tourneeId: t.id });
+    // Prestataire indépendant : pas d'alerte qui surveille la personne (heure de départ, silence), seulement la livraison.
+    const surveillance = reglesSuivi(t.livreur?.statutEmploi).alertesSurveillance;
 
-    if (t.statut === 'publiee' && t.heureDebutPrevue && t.etatLivreur.journee === 'hors_journee') {
+    if (surveillance && t.statut === 'publiee' && t.heureDebutPrevue && t.etatLivreur.journee === 'hors_journee') {
       const retard = (maintenantMs - Date.parse(t.heureDebutPrevue)) / 60_000;
       if (retard >= seuils.nonDemarrageMin) {
         ajouter({ type: 'tournee_non_demarree', urgence: 'haute', arretIds: [], titre: `${qui} n’a pas démarré`, detail: `Départ prévu il y a ${Math.round(retard)} min.`, action: 'appeler_livreur' });
@@ -45,7 +57,7 @@ export function calculerAlertes(tournees: TourneeSuivie[], maintenantMs: number,
     const active = t.statut === 'en_cours' || (t.statut === 'publiee' && t.etatLivreur.journee === 'en_cours');
     if (active) {
       // Créneaux menacés : arrivée prévue après la fin du créneau promis (signalé AVANT d'être raté).
-      const depuis = t.etatLivreur.position ?? t.depot.position;
+      const depuis = pointDeDepart(t);
       const etas = etasRestantes(depuis, t.arrets, maintenantMs, PARAMS_TOURNEE);
       const menaces = t.arrets.filter((a) => !estTermine(a) && (etas.get(a.id) ?? 0) > Date.parse(a.creneau.fin));
       if (menaces.length) {
@@ -60,7 +72,7 @@ export function calculerAlertes(tournees: TourneeSuivie[], maintenantMs: number,
       }
       // Silence anormal (finalité : sécurité du livreur ; À VALIDER par un juriste).
       const dernier = t.etatLivreur.dernierEvenementMs;
-      if (t.etatLivreur.journee === 'en_cours' && dernier !== null && maintenantMs - dernier >= seuils.silenceMin * 60_000) {
+      if (surveillance && t.etatLivreur.journee === 'en_cours' && dernier !== null && maintenantMs - dernier >= seuils.silenceMin * 60_000) {
         ajouter({
           type: 'silence_anormal',
           urgence: 'haute',

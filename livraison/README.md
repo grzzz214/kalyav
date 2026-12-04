@@ -45,7 +45,7 @@ npx expo start          # w = navigateur ; i / a = simulateur (voir « Appareil 
 Vérifications (toutes exécutées, voir plus bas) :
 
 ```bash
-npm test                         # 127 tests vitest (cœur métier, manager, règles serveur partagées)
+npm test                         # 133 tests vitest (cœur métier, manager, règles serveur partagées)
 npx tsc --noEmit                 # typage strict
 npx expo lint                    # lint (règles du compilateur React comprises)
 node suivi-web/test-navigateur.cjs              # page de suivi dans Chromium (API simulée)
@@ -92,6 +92,25 @@ navigation intégrée, compteur de vitesse, signalements, assistant vocal (recon
 Choix notables (détails dans DECISIONS, D14 à D22) : console web dans le même projet ; géocodage par la
 Géoplateforme de l'IGN (adresse « à vérifier » si score < 0,7 ou résultat moins précis qu'un numéro) ;
 heures affichées dans le fuseau de la société, pas celui du navigateur ; Live rafraîchi toutes les 10 s.
+
+## Mode prestataire (livreurs indépendants)
+
+Certaines sociétés travaillent aussi avec des indépendants (décision F10). Pour eux, le suivi se limite à la prestation :
+l'avancement des livraisons, jamais la personne. Raison : la géolocalisation en temps réel, le décompte des kilomètres et
+un pouvoir de sanction ont suffi à requalifier des indépendants en salariés (Cour de cassation, 2018, Take Eat Easy).
+
+| Règle | Salarié | Prestataire indépendant |
+|---|---|---|
+| Position envoyée | pendant la journée, jamais en pause | **seulement en route vers un client** (pour le prévenir) |
+| Marqueur sur le Live, trajet du jour | oui (trajet journalisé) | **non** |
+| Pause déclarée | oui | **non** (il organise son travail) |
+| Alertes « non démarrée », « silence » | oui | **non** ; les alertes de livraison restent |
+| Positions brutes conservées | 60 jours (réglable) | **1 jour** |
+
+Le statut se choisit dans **Équipe** à la création. Ces règles sont dans `src/core/prestataire.ts` (apps) et appliquées
+par la base (`supabase/migrations/20261204180000_livraison_prestataires.sql`) : une app modifiée ne peut pas les contourner.
+Démo : Inès est prestataire côté console ; côté livreur, Réglages → « Profil prestataire indépendant ».
+À valider par un avocat en droit social, avec une mention dans les conditions d'utilisation.
 
 ## Page de suivi client
 
@@ -170,7 +189,7 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
 
 **FAIT (exécuté ici)**
 
-- 127 tests unitaires : conduite, tournée, ordre libre, fusion des mises à jour, file hors ligne, navigation
+- 133 tests unitaires : conduite, tournée, ordre libre, mode prestataire, fusion des mises à jour, file hors ligne, navigation
   poids lourds, règles SMS/appel, Twilio (requêtes et TwiML, sur réponses simulées), page de suivi, format des liens et longueur des SMS,
   import CSV, géocodage (sur une réponse réelle de la Géoplateforme), ordre automatique, alertes, indicateurs, fuseaux.
 - Typage strict et lint propres. Fonctions serveur typées avec `deno check`.
@@ -178,13 +197,16 @@ npx expo run:android      # ou : npx eas-cli@latest build --profile development
   (livreur, manager, autre société, anonyme), idempotence, journal en ajout seul, refus de la vitesse
   et des positions en pause, purge, indicateurs, codes d'activation, un seul arrêt actif par tournée,
   secrets télécom illisibles, import → affectation → publication, réaffectation, replanification
-  (et conservation du numéro du client jusqu'au nouveau passage).
+  (et conservation du numéro du client jusqu'au nouveau passage), mode prestataire (position refusée hors trajet,
+  ni marqueur ni trajet pour le manager, purge à 1 jour ; test vérifié en échec sans la migration).
 - Parcours dans Chromium (export web, mode démo), sans erreur console :
   - livreur : connexion, prise de poste, GO, conduite, appel 5 min, livraison photo, client injoignable puis
     échec « absent », livraison hors réseau puis resynchronisation, client absent annoncé, thème nuit, pause,
     fin de journée, récap ; ordre libre (arrêt 3 avant l'arrêt 1) ; mise à jour du manager après redémarrage de l'app ;
   - manager : connexion, Live, détail et preuve, import, adresses à vérifier, répartition, publication,
     réaffectation, replanification, indicateurs, équipe, réglages, journal des accès, tablette ;
+  - mode prestataire : pas de marqueur ni d'alerte de surveillance pour Inès, pas de bouton trajet, création d'un
+    prestataire avec avertissement, information RGPD dédiée et pas de bouton Pause côté livreur ;
   - page de suivi : réponse « présent », consigne, lien expiré, injection de HTML neutralisée ;
     publication sur une copie locale de `gh-pages` (seuls 3 fichiers ajoutés dans `suivi/`, relance sans effet,
     adresses d'API invalides refusées), puis page servie comme GitHub Pages sous `/kalyav/suivi/`, à côté de l'app coach.

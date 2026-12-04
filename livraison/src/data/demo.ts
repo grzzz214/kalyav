@@ -6,7 +6,7 @@
 import type { ReponseClient } from '../../supabase/functions/_shared/contract';
 import type { Arret, AttributColis, Livreur, Tournee, Vehicule } from '../core/types';
 
-export const LIVREUR_DEMO: Livreur = { id: 'demo-livreur', prenom: 'Karim', societe: 'Kalyav Express' };
+export const LIVREUR_DEMO: Livreur = { id: 'demo-livreur', prenom: 'Karim', societe: 'Kalyav Express', statutEmploi: 'salarie' };
 export const PIN_DEMO = '1234';
 
 export const VEHICULES_DEMO: Vehicule[] = [

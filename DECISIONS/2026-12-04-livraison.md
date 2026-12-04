@@ -2,7 +2,8 @@
 
 Contexte : specs livreur et manager v0.1 (`livraison/docs/`).
 Phase 1 : MVP P0 côté livreur. Phase 2 (même jour) : réponses du fondateur aux questions ouvertes, puis MVP P0 côté manager.
-Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des sociétés clientes (F7 à F9).
+Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des sociétés clientes (F7 à F9),
+puis indépendants, usages du logiciel actuel et feu vert de publication (F10 à F12).
 
 ## Décidé par le fondateur
 
@@ -17,6 +18,9 @@ Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des
 | F7 | Page de suivi sur le **domaine GitHub** | GitHub Pages du dépôt, dossier `suivi/` : `https://grzzz214.github.io/kalyav/suivi/#<code>`. Le site sert déjà l'app coach à sa racine (branche `gh-pages`) : voir D23. |
 | F8 | Numéros clients effacés **30 jours** après le passage | Valeur par défaut de D22 validée. Le réglage reste ouvert par société, de 1 à 90 jours. |
 | F9 | Les sociétés clientes ont déjà un logiciel ; **l'objectif est de le remplacer** | Le système n'est pas encore prêt pour cela (modèle sans donneurs d'ordre ni colis suivis). Analyse et plan en 3 étapes : `livraison/docs/REMPLACER_LE_LOGICIEL.md`. |
+| F10 | Les sociétés travaillent **aussi avec des indépendants** : leur faire un accès. **Complète F2** (salariés) | Mode prestataire : suivi limité à la prestation (D25). Le statut se choisit à la création du livreur. |
+| F11 | Le logiciel actuel sert à **la livraison, les commandes et le scan des étiquettes** | Périmètre du remplacement (étape 2 de `livraison/docs/REMPLACER_LE_LOGICIEL.md`) : commandes, colis identifiés, scan. |
+| F12 | Feu vert pour publier la page de suivi sur `gh-pages`, **une fois le projet Supabase créé** | Une commande : `livraison/suivi-web/publier-github-pages.sh`. |
 
 ## Décidé à l'implémentation (PROPOSITIONS, réversibles)
 
@@ -51,18 +55,19 @@ Soir : domaine GitHub, délai de 30 jours, objectif de remplacer le logiciel des
 | D22 | Effacement du numéro d'un client : réglable par société, 30 jours après le passage par défaut (validé, F8), de 1 à 90 ; prolongé par une replanification | Même logique que F4 : la société décide, dans un cadre fixé par la base | Valeur fixe |
 | D23 | Publication par `livraison/suivi-web/publier-github-pages.sh` : ajoute `suivi/` à la branche `gh-pages`, refuse toute autre modification, mode essai | L'app coach occupe la racine du même site : ne jamais l'écraser. Inversement, **un redéploiement de l'app coach doit conserver `suivi/`** | Workflow GitHub Actions (changerait la source du site, réglage manuel) |
 | D24 | SMS de relance raccourci (« Serez-vous présent ? ») | Avec un lien `github.io` de 53 caractères, l'ancien texte faisait 170 caractères, soit 2 SMS facturés ; le nouveau en fait 158 (1 SMS) | Garder le texte et payer double |
+| D25 | Mode prestataire : position envoyée seulement en route vers un client ; ni marqueur Live ni trajet pour le manager ; ni pause, ni alerte « non démarrée » ou « silence » ; positions effacées après 1 jour. **Appliqué par la base** (règles d'accès, refus des positions hors trajet), pas seulement par l'app | Arrêt Take Eat Easy (Cour de cassation, 2018) : géolocalisation en temps réel, décompte des kilomètres et sanctions ont suffi à requalifier des indépendants. Le client garde l'heure d'arrivée (calculée par le serveur). À valider par un avocat en droit social | Même suivi que les salariés |
+| D26 | Sans position (prestataire, téléphone hors réseau), les créneaux menacés se calculent depuis le dernier arrêt atteint | Partir du dépôt fabriquait de fausses alertes toute la journée | Calcul depuis le dépôt |
 
 ## Questions ouvertes
 
 Tranchées le 4 décembre : ordre des arrêts (F3), fournisseur télécom (F4), priorisation (F6), seuil de hauteur (F5),
-domaine (F7), délai d'effacement (F8), logiciel existant (F9).
+domaine (F7), délai d'effacement (F8), logiciel existant (F9, F11), indépendants (F10), publication (F12).
 
-1. **Quel logiciel** utilisent les sociétés clientes, et qu'en font-elles chaque jour ? Conditionne l'étape 2 du remplacement
-   (`livraison/docs/REMPLACER_LE_LOGICIEL.md`).
-2. Travaillent-elles avec des **indépendants** ? Si oui, le mode prestataire passe en P0.
-3. **Confiance dans le lien** : un SMS « Express Ouest Livraison » qui pointe vers `grzzz214.github.io` peut passer pour de
+1. **Nom du logiciel** des sociétés clientes : utile pour reprendre leurs données et vérifier qu'aucun usage n'est oublié.
+2. **Confiance dans le lien** : un SMS « Express Ouest Livraison » qui pointe vers `grzzz214.github.io` peut passer pour de
    l'hameçonnage. Pour la production : une organisation GitHub « kalyav » (`kalyav.github.io`, gratuit, nom à vérifier)
    ou un domaine personnalisé sur GitHub Pages (environ 10 € par an).
-4. **Premier SMS à un seul lien** (PROPOSITION) : il fait 2 SMS facturés à cause de ses deux liens (suivi + données personnelles).
+3. **Premier SMS à un seul lien** (PROPOSITION) : il fait 2 SMS facturés à cause de ses deux liens (suivi + données personnelles).
    La page de suivi affiche déjà le lien « Vos données personnelles » : n'en garder qu'un diviserait par deux le coût
    du SMS le plus fréquent. À valider par un juriste (information RGPD dès le premier contact).
+4. **Mode prestataire** : relecture par un avocat en droit social (D25), et mention dans les conditions d'utilisation.

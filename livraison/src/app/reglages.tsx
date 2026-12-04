@@ -2,9 +2,10 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronLeft, ListRestart, Moon, RotateCcw, Sun, SunMoon, Volume2, VolumeX, Wifi, WifiOff } from '../ui/icones';
+import { ChevronLeft, ListRestart, Moon, RotateCcw, Sun, SunMoon, UserCheck, Volume2, VolumeX, Wifi, WifiOff } from '../ui/icones';
 import { useStore } from '../data/store';
-import { basculerCoupureReseau, reinitialiserDemo, simulerModificationManager } from '../services/controleur';
+import { estIndependant } from '../core/prestataire';
+import { basculerCoupureReseau, basculerProfilDemo, reinitialiserDemo, simulerModificationManager } from '../services/controleur';
 import { BoutonRond, Carte, Ecran, GrosBouton, Ligne, Texte } from '../ui/composants/base';
 import { espace, rayon } from '../ui/theme';
 import { useTheme } from '../ui/useTheme';
@@ -14,6 +15,7 @@ export default function Reglages() {
   const reglages = useStore((s) => s.reglages);
   const demo = useStore((s) => s.modeDonnees === 'demo');
   const coupure = useStore((s) => s.coupureSimulee);
+  const independant = useStore((s) => estIndependant(s.livreur?.statutEmploi));
   const enAttente = useStore((s) => s.enAttenteEnvoi);
   const photos = useStore((s) => s.photosEnAttente);
   const derniere = useStore((s) => s.derniereSynchroMs);
@@ -81,6 +83,13 @@ export default function Reglages() {
             variante="neutre"
             onPress={simulerModificationManager}
             sousLibelle="Ajoute un arrêt urgent, en retire un : mise à jour en direct"
+          />
+          <GrosBouton
+            libelle={independant ? 'Repasser en salarié' : 'Profil prestataire indépendant'}
+            icone={UserCheck}
+            variante="neutre"
+            onPress={basculerProfilDemo}
+            sousLibelle={independant ? 'Position et pauses comme un salarié' : 'Position seulement en route vers un client, sans pause'}
           />
           <Carte>
             <Texte v="libelle" couleur={t.texteDiscret}>

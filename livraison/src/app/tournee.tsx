@@ -4,6 +4,7 @@ import { FlatList, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CircleCheck, Flag, MapPin, Navigation, Pause, Settings } from '../ui/icones';
+import { reglesSuivi } from '../core/prestataire';
 import { arretCourant, etasRestantes, heureFinEstimeeMs, progression } from '../core/tournee';
 import { useStore } from '../data/store';
 import { arrivee, pause, suivant } from '../services/controleur';
@@ -20,6 +21,8 @@ export default function EcranTournee() {
   const tournee = useStore((s) => s.tournee);
   const position = useStore((s) => s.dernierePosition);
   const journee = useStore((s) => s.journee);
+  // Prestataire indépendant : pas de pause déclarée (il organise son travail librement).
+  const pauseProposee = useStore((s) => reglesSuivi(s.livreur?.statutEmploi).pause);
 
   const maintenant = useMaintenant(30_000);
   const calcul = useMemo(() => {
@@ -63,7 +66,7 @@ export default function EcranTournee() {
           <View style={{ gap: espace.m, marginBottom: espace.xs }}>
             {/* Boutons au-dessus du titre : sur un téléphone de 360 px, titre et boutons ne tiennent pas sur une ligne. */}
             <Ligne style={{ justifyContent: 'flex-end' }}>
-              <BoutonRond icone={Pause} libelle="Pause" onPress={() => void pause()} />
+              {pauseProposee ? <BoutonRond icone={Pause} libelle="Pause" onPress={() => void pause()} /> : null}
               <BoutonRond icone={Flag} libelle="Fin" onPress={() => router.push('/fin-de-journee')} />
               <BoutonRond icone={Settings} libelle="Réglages" onPress={() => router.push('/reglages')} />
             </Ligne>

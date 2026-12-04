@@ -102,7 +102,10 @@ async function appel(chemin: string, init: RequestInit = {}): Promise<Response> 
 /** Activation du téléphone avec le code à usage unique donné par le manager. */
 export async function activerAppareil(code: string): Promise<Livreur> {
   const r = await appelBrut('/functions/v1/activation', { method: 'POST', body: JSON.stringify({ code: code.trim().toUpperCase() }) });
-  const j = (await r.json()) as ReponseJetons & { livreur?: { id: string; prenom: string; societe: string; societe_id: string }; erreur?: string };
+  const j = (await r.json()) as ReponseJetons & {
+    livreur?: { id: string; prenom: string; societe: string; societe_id: string; statut_emploi?: 'salarie' | 'independant' };
+    erreur?: string;
+  };
   if (!r.ok || !j.livreur) throw new Error(j.erreur ?? 'Code invalide ou expiré');
   await coffre.ecrire({
     accessToken: j.access_token,
@@ -111,7 +114,7 @@ export async function activerAppareil(code: string): Promise<Livreur> {
     livreurId: j.livreur.id,
     societeId: j.livreur.societe_id,
   });
-  return { id: j.livreur.id, prenom: j.livreur.prenom, societe: j.livreur.societe };
+  return { id: j.livreur.id, prenom: j.livreur.prenom, societe: j.livreur.societe, statutEmploi: j.livreur.statut_emploi ?? 'salarie' };
 }
 
 export async function desactiverAppareil() {

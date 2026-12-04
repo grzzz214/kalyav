@@ -189,7 +189,7 @@ Trois fonctions demandées touchent directement la loi : signaler les radars, su
 | Géolocalisation des salariés | Selon la CNIL, la géolocalisation ne peut pas servir à contrôler les limitations de vitesse, ni à surveiller en permanence, ni à localiser hors temps de travail (pauses comprises). Le salarié doit pouvoir la couper hors temps de travail. Conservation : 2 mois en règle générale, jusqu'à 1 an pour optimiser les tournées. Le CSE et chaque salarié doivent être informés (CNIL). | Bouton Pause qui coupe vraiment l'envoi de la position. La vitesse ne remonte jamais au manager. Position envoyée seulement entre le début et la fin de journée. Suppression automatique des positions brutes après 2 mois. |
 | Données clients | Principes RGPD : collecter le minimum, limiter la durée, informer. | Lien de suivi qui expire. Numéros masqués. Numéro du client supprimé après un délai à fixer. Lien vers la politique de confidentialité dans le premier SMS. |
 
-Question ouverte : les livreurs sont-ils salariés ou indépendants ? Les règles de la CNIL ci-dessus visent les salariés ; pour des indépendants, le RGPD s'applique toujours, mais le cadre diffère. → **DÉCIDÉ le 4 déc. 2026 : salariés.**
+Question ouverte : les livreurs sont-ils salariés ou indépendants ? Les règles de la CNIL ci-dessus visent les salariés ; pour des indépendants, le RGPD s'applique toujours, mais le cadre diffère. → **DÉCIDÉ le 4 déc. 2026 : salariés.** Complété le même jour : les sociétés travaillent aussi avec des indépendants, d'où un mode prestataire (décision F10, `DECISIONS/2026-12-04-livraison.md`).
 
 ## Robustesse terrain
 
