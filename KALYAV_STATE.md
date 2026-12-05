@@ -12,6 +12,18 @@ Mis à jour le 4 décembre 2026 (soir). Source de vérité partagée entre Eliot
 | App Livraison — page de suivi client | `livraison/suivi-web/` | Page statique testée dans Chromium contre une API simulée. Publication sur GitHub Pages (`/kalyav/suivi/`) prête et testée sur une copie locale ; **pas encore en ligne**. |
 | App Livraison — back-end | `livraison/supabase/` | Schéma et fonctions SQL testés sur PostgreSQL local ; fonctions Deno typées mais **jamais exécutées**. |
 
+## App Livraison — en ligne (5 déc. 2026)
+
+- **Démo publique** (mode démo, données simulées, aucun SMS réel) :
+  app livreur https://grzzz214.github.io/kalyav/livraison/ (code 1234) ;
+  console manager https://grzzz214.github.io/kalyav/livraison/manager (identifiants de démo préremplis).
+  Publiée dans `gh-pages/livraison/`, à côté de l'app coach (racine) : un redéploiement de l'app coach doit conserver
+  `livraison/` et `suivi/`.
+- **Projet Supabase** `kalyav-livraison` (réf. `qkksmxyctnqplvtlyrgc`, Paris, eu-west-3) : les 6 migrations appliquées
+  (21 tables). Audit de sécurité Supabase passé : rien de critique ; avertissements acceptés et expliqués dans
+  `livraison/supabase/migrations/20261204220000_livraison_durcissement_anon.sql`.
+  Pas encore fait : fonctions serveur (Deno) déployées, comptes réels, société et données, branchement des apps.
+
 ## App Livraison — FAIT / À TESTER
 
 - FAIT : 152 tests unitaires ; 5 suites de tests SQL (étanchéité entre sociétés, purge CNIL, ordre libre,
